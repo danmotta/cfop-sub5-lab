@@ -1,0 +1,801 @@
+{
+  "generatedAt": "2026-11-29T02:52:10.007Z",
+  "source": "https://speedcubedb.com",
+  "totalModels": 8,
+  "totalSets": 43,
+  "totalCases": 6576,
+  "models": [
+    {
+      "id": "3x3",
+      "label": "3×3×3",
+      "totalCases": 5486,
+      "sets": [
+        {
+          "id": "F2L",
+          "label": "F2L",
+          "file": "/data/speedcubedb/3x3/F2L.json",
+          "caseCount": 41,
+          "subgroups": [
+            "Free Pairs",
+            "Disconnected Pairs",
+            "Connected Pairs",
+            "Corner In Slot",
+            "Edge In Slot",
+            "Pieces In Slot"
+          ]
+        },
+        {
+          "id": "AdvancedF2L",
+          "label": "Advanced F2L",
+          "file": "/data/speedcubedb/3x3/AdvancedF2L.json",
+          "caseCount": 54,
+          "subgroups": [
+            "Trapped Corner",
+            "Trapped Edge",
+            "Both Pieces Trapped"
+          ]
+        },
+        {
+          "id": "OLL",
+          "label": "OLL",
+          "file": "/data/speedcubedb/3x3/OLL.json",
+          "caseCount": 57,
+          "subgroups": [
+            "Dot Case",
+            "Square Shapes",
+            "Lightning Shapes",
+            "Fish Shapes",
+            "Knight Move Shapes",
+            "OCLL",
+            "All Corners Oriented",
+            "Awkward Shapes",
+            "P Shapes",
+            "T Shapes",
+            "C Shapes",
+            "W Shapes",
+            "L Shapes",
+            "Line Shapes"
+          ]
+        },
+        {
+          "id": "PLL",
+          "label": "PLL",
+          "file": "/data/speedcubedb/3x3/PLL.json",
+          "caseCount": 21,
+          "subgroups": [
+            "Adj Swap",
+            "Opp Swap",
+            "EPLL"
+          ]
+        },
+        {
+          "id": "COLL",
+          "label": "COLL",
+          "file": "/data/speedcubedb/3x3/COLL.json",
+          "caseCount": 40,
+          "subgroups": [
+            "Anti Sune",
+            "Sune",
+            "L",
+            "U",
+            "T",
+            "Pi",
+            "H"
+          ]
+        },
+        {
+          "id": "WV",
+          "label": "Winter Variation",
+          "file": "/data/speedcubedb/3x3/WV.json",
+          "caseCount": 27,
+          "subgroups": [
+            "Geral"
+          ]
+        },
+        {
+          "id": "CMLL",
+          "label": "CMLL",
+          "file": "/data/speedcubedb/3x3/CMLL.json",
+          "caseCount": 42,
+          "subgroups": [
+            "Solved",
+            "H",
+            "Pi",
+            "U",
+            "T",
+            "Sune",
+            "Anti Sune",
+            "L"
+          ]
+        },
+        {
+          "id": "SBLS",
+          "label": "Second Block Last Slot",
+          "file": "/data/speedcubedb/3x3/SBLS.json",
+          "caseCount": 65,
+          "subgroups": [
+            "Corner on U facing up",
+            "Corner on U oriented",
+            "Corner on U misoriented",
+            "Corner on D solved",
+            "Corner on D facing forward",
+            "Corner on D facing side"
+          ]
+        },
+        {
+          "id": "EO4A",
+          "label": "Edge Orientation (4a)",
+          "file": "/data/speedcubedb/3x3/EO4A.json",
+          "caseCount": 9,
+          "subgroups": [
+            "Geral"
+          ]
+        },
+        {
+          "id": "AntiPLL",
+          "label": "Anti PLL",
+          "file": "/data/speedcubedb/3x3/AntiPLL.json",
+          "caseCount": 22,
+          "subgroups": [
+            "Geral"
+          ]
+        },
+        {
+          "id": "SV",
+          "label": "Summer Variation",
+          "file": "/data/speedcubedb/3x3/SV.json",
+          "caseCount": 27,
+          "subgroups": [
+            "Geral"
+          ]
+        },
+        {
+          "id": "ELL",
+          "label": "Edges of the Last Layer (ELL)",
+          "file": "/data/speedcubedb/3x3/ELL.json",
+          "caseCount": 25,
+          "subgroups": [
+            "Geral"
+          ]
+        },
+        {
+          "id": "FRUF",
+          "label": "F <R,U> F'",
+          "file": "/data/speedcubedb/3x3/FRUF.json",
+          "caseCount": 42,
+          "subgroups": [
+            "Geral"
+          ]
+        },
+        {
+          "id": "CLS",
+          "label": "Corners Last Slot (CLS)",
+          "file": "/data/speedcubedb/3x3/CLS.json",
+          "caseCount": 97,
+          "subgroups": [
+            "Trapped Corner",
+            "Cross Color Facing Front",
+            "Cross Color Facing Right",
+            "Cross Color Facing Up"
+          ]
+        },
+        {
+          "id": "1LLL",
+          "label": "1LLL",
+          "file": "/data/speedcubedb/3x3/1LLL.json",
+          "caseCount": 3914,
+          "subgroups": [
+            "PLL · Adj Swap",
+            "PLL · Opp Swap",
+            "PLL · EPLL",
+            "ZBLL U · U1",
+            "ZBLL U · U2",
+            "ZBLL U · U3",
+            "ZBLL U · U4",
+            "ZBLL U · U5",
+            "ZBLL U · U6",
+            "ZBLL L · L1",
+            "ZBLL L · L2",
+            "ZBLL L · L3",
+            "ZBLL L · L4",
+            "ZBLL L · L5",
+            "ZBLL L · L6",
+            "ZBLL T · T1",
+            "ZBLL T · T2",
+            "ZBLL T · T3",
+            "ZBLL T · T4",
+            "ZBLL T · T5",
+            "ZBLL T · T6",
+            "ZBLL H · H1",
+            "ZBLL H · H2",
+            "ZBLL H · H3",
+            "ZBLL H · H4",
+            "ZBLL Pi · Pi 1",
+            "ZBLL Pi · Pi 2",
+            "ZBLL Pi · Pi 3",
+            "ZBLL Pi · Pi 4",
+            "ZBLL Pi · Pi 5",
+            "ZBLL Pi · Pi 6",
+            "ZBLL S · S1",
+            "ZBLL S · S2",
+            "ZBLL S · S3",
+            "ZBLL S · S4",
+            "ZBLL S · S5",
+            "ZBLL S · S6",
+            "ZBLL AS · AS1",
+            "ZBLL AS · AS2",
+            "ZBLL AS · AS3",
+            "ZBLL AS · AS4",
+            "ZBLL AS · AS5",
+            "ZBLL AS · AS6",
+            "Anti PLL",
+            "1LLL 1",
+            "1LLL 2",
+            "1LLL 3",
+            "1LLL 4",
+            "1LLL 5",
+            "1LLL 6",
+            "1LLL 7",
+            "1LLL 8",
+            "1LLL 9",
+            "1LLL 10",
+            "1LLL 11",
+            "1LLL 12",
+            "1LLL 13",
+            "1LLL 14",
+            "1LLL 15",
+            "1LLL 16",
+            "1LLL 17",
+            "1LLL 18",
+            "1LLL 19",
+            "1LLL 28",
+            "1LLL 29",
+            "1LLL 30",
+            "1LLL 31",
+            "1LLL 32",
+            "1LLL 33",
+            "1LLL 34",
+            "1LLL 35",
+            "1LLL 36",
+            "1LLL 37",
+            "1LLL 38",
+            "1LLL 39",
+            "1LLL 40",
+            "1LLL 41",
+            "1LLL 42",
+            "1LLL 43",
+            "1LLL 44",
+            "1LLL 45",
+            "1LLL 46",
+            "1LLL 47",
+            "1LLL 48",
+            "1LLL 49",
+            "1LLL 50",
+            "1LLL 51",
+            "1LLL 52",
+            "1LLL 53",
+            "1LLL 54",
+            "1LLL 55",
+            "1LLL 56",
+            "1LLL 57"
+          ]
+        },
+        {
+          "id": "OLLCP",
+          "label": "OLLCP",
+          "file": "/data/speedcubedb/3x3/OLLCP.json",
+          "caseCount": 342,
+          "subgroups": [
+            "OLLCP 1",
+            "OLLCP 2",
+            "OLLCP 3",
+            "OLLCP 4",
+            "OLLCP 5",
+            "OLLCP 6",
+            "OLLCP 7",
+            "OLLCP 8",
+            "OLLCP 9",
+            "OLLCP 10",
+            "OLLCP 11",
+            "OLLCP 12",
+            "OLLCP 13",
+            "OLLCP 14",
+            "OLLCP 15",
+            "OLLCP 16",
+            "OLLCP 17",
+            "OLLCP 18",
+            "OLLCP 19",
+            "OLLCP 20",
+            "OLLCP 21",
+            "OLLCP 22",
+            "OLLCP 23",
+            "OLLCP 24",
+            "OLLCP 25",
+            "OLLCP 26",
+            "OLLCP 27",
+            "OLLCP 28",
+            "OLLCP 29",
+            "OLLCP 30",
+            "OLLCP 31",
+            "OLLCP 32",
+            "OLLCP 33",
+            "OLLCP 34",
+            "OLLCP 35",
+            "OLLCP 36",
+            "OLLCP 37",
+            "OLLCP 38",
+            "OLLCP 39",
+            "OLLCP 40",
+            "OLLCP 41",
+            "OLLCP 42",
+            "OLLCP 43",
+            "OLLCP 44",
+            "OLLCP 45",
+            "OLLCP 46",
+            "OLLCP 47",
+            "OLLCP 48",
+            "OLLCP 49",
+            "OLLCP 50",
+            "OLLCP 51",
+            "OLLCP 52",
+            "OLLCP 53",
+            "OLLCP 54",
+            "OLLCP 55",
+            "OLLCP 56",
+            "OLLCP 57"
+          ]
+        },
+        {
+          "id": "VLS",
+          "label": "VLS",
+          "file": "/data/speedcubedb/3x3/VLS.json",
+          "caseCount": 189,
+          "subgroups": [
+            "VLS UB",
+            "VLS UB UL",
+            "VLS UF",
+            "VLS UF UB",
+            "VLS UF UL",
+            "VLS UL",
+            "VLS No Edges"
+          ]
+        },
+        {
+          "id": "ZBLL",
+          "label": "ZBLL",
+          "file": "/data/speedcubedb/3x3/ZBLL.json",
+          "caseCount": 472,
+          "subgroups": [
+            "ZBLL U · U1",
+            "ZBLL U · U2",
+            "ZBLL U · U3",
+            "ZBLL U · U4",
+            "ZBLL U · U5",
+            "ZBLL U · U6",
+            "ZBLL L · L1",
+            "ZBLL L · L2",
+            "ZBLL L · L3",
+            "ZBLL L · L4",
+            "ZBLL L · L5",
+            "ZBLL L · L6",
+            "ZBLL T · T1",
+            "ZBLL T · T2",
+            "ZBLL T · T3",
+            "ZBLL T · T4",
+            "ZBLL T · T5",
+            "ZBLL T · T6",
+            "ZBLL H · H1",
+            "ZBLL H · H2",
+            "ZBLL H · H3",
+            "ZBLL H · H4",
+            "ZBLL Pi · Pi 1",
+            "ZBLL Pi · Pi 2",
+            "ZBLL Pi · Pi 3",
+            "ZBLL Pi · Pi 4",
+            "ZBLL Pi · Pi 5",
+            "ZBLL Pi · Pi 6",
+            "ZBLL S · S1",
+            "ZBLL S · S2",
+            "ZBLL S · S3",
+            "ZBLL S · S4",
+            "ZBLL S · S5",
+            "ZBLL S · S6",
+            "ZBLL AS · AS1",
+            "ZBLL AS · AS2",
+            "ZBLL AS · AS3",
+            "ZBLL AS · AS4",
+            "ZBLL AS · AS5",
+            "ZBLL AS · AS6"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2x2",
+      "label": "2×2×2",
+      "totalCases": 133,
+      "sets": [
+        {
+          "id": "OrtegaOLL",
+          "label": "Ortega OLL",
+          "file": "/data/speedcubedb/2x2/OrtegaOLL.json",
+          "caseCount": 7,
+          "subgroups": [
+            "Geral"
+          ]
+        },
+        {
+          "id": "OrtegaPBL",
+          "label": "Ortega PBL",
+          "file": "/data/speedcubedb/2x2/OrtegaPBL.json",
+          "caseCount": 6,
+          "subgroups": [
+            "Geral"
+          ]
+        },
+        {
+          "id": "CLL",
+          "label": "CLL",
+          "file": "/data/speedcubedb/2x2/CLL.json",
+          "caseCount": 40,
+          "subgroups": [
+            "AS",
+            "H",
+            "L",
+            "Pi",
+            "Sune",
+            "T",
+            "U"
+          ]
+        },
+        {
+          "id": "EG1",
+          "label": "EG 1",
+          "file": "/data/speedcubedb/2x2/EG1.json",
+          "caseCount": 40,
+          "subgroups": [
+            "AS",
+            "H",
+            "L",
+            "Pi",
+            "S",
+            "T",
+            "U"
+          ]
+        },
+        {
+          "id": "EG2",
+          "label": "EG 2",
+          "file": "/data/speedcubedb/2x2/EG2.json",
+          "caseCount": 40,
+          "subgroups": [
+            "AS",
+            "H",
+            "L",
+            "Pi",
+            "S",
+            "T",
+            "U"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4x4",
+      "label": "4×4×4",
+      "totalCases": 25,
+      "sets": [
+        {
+          "id": "OLLParity",
+          "label": "OLL Parity",
+          "file": "/data/speedcubedb/4x4/OLLParity.json",
+          "caseCount": 3,
+          "subgroups": [
+            "Geral"
+          ]
+        },
+        {
+          "id": "PLLParity",
+          "label": "PLL Parity",
+          "file": "/data/speedcubedb/4x4/PLLParity.json",
+          "caseCount": 22,
+          "subgroups": [
+            "Edge Swap",
+            "Adj Corner Swap",
+            "Diag Corner Swap"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "5x5",
+      "label": "5×5×5",
+      "totalCases": 31,
+      "sets": [
+        {
+          "id": "L2E",
+          "label": "Last Two Edges",
+          "file": "/data/speedcubedb/5x5/L2E.json",
+          "caseCount": 13,
+          "subgroups": [
+            "Geral"
+          ]
+        },
+        {
+          "id": "L2C",
+          "label": "Last Two Centers",
+          "file": "/data/speedcubedb/5x5/L2C.json",
+          "caseCount": 18,
+          "subgroups": [
+            "Geral"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Megaminx",
+      "label": "Megaminx",
+      "totalCases": 368,
+      "sets": [
+        {
+          "id": "MegaminxEO",
+          "label": "Megaminx Edge Orientation",
+          "file": "/data/speedcubedb/Megaminx/MegaminxEO.json",
+          "caseCount": 3,
+          "subgroups": [
+            "Geral"
+          ]
+        },
+        {
+          "id": "MegaminxCO",
+          "label": "Megaminx Corner Orientation",
+          "file": "/data/speedcubedb/Megaminx/MegaminxCO.json",
+          "caseCount": 16,
+          "subgroups": [
+            "Geral"
+          ]
+        },
+        {
+          "id": "MegaminxEP",
+          "label": "Megaminx Edge Permutation",
+          "file": "/data/speedcubedb/Megaminx/MegaminxEP.json",
+          "caseCount": 5,
+          "subgroups": [
+            "Geral"
+          ]
+        },
+        {
+          "id": "MegaminxCP",
+          "label": "Megaminx Corner Permutation",
+          "file": "/data/speedcubedb/Megaminx/MegaminxCP.json",
+          "caseCount": 15,
+          "subgroups": [
+            "Geral"
+          ]
+        },
+        {
+          "id": "MegaminxOLL",
+          "label": "MegaminxOLL",
+          "file": "/data/speedcubedb/Megaminx/MegaminxOLL.json",
+          "caseCount": 178,
+          "subgroups": [
+            "EO",
+            "2 Corner CO",
+            "3 Corner CO",
+            "4 Corner CO",
+            "5 Corner CO",
+            "Anchor Shapes",
+            "T Shapes",
+            "C Shapes",
+            "S Shapes",
+            "Pi Shapes",
+            "Y Shapes",
+            "Hammerhead Shapes",
+            "W Shapes",
+            "Duckhead Shapes",
+            "Megaphone Shapes",
+            "Claw Shapes",
+            "Rabbit Shapes",
+            "Long Block",
+            "Fox Head Shapes",
+            "Scorpion Shapes",
+            "Line Shapes",
+            "Flower Shapes",
+            "Chandelier shapes",
+            "P Shapes",
+            "E Shapes",
+            "Sprinter Shapes",
+            "Eagle Shapes",
+            "Big Block",
+            "Lobster Shapes",
+            "Lightning Shapes",
+            "Cobra Shapes",
+            "Hand Shapes",
+            "Magic Lamp Shapes",
+            "Human Shapes",
+            "Axe Shapes",
+            "Parrot Shapes",
+            "L Shapes"
+          ]
+        },
+        {
+          "id": "MegaminxPLL",
+          "label": "MegaminxPLL",
+          "file": "/data/speedcubedb/Megaminx/MegaminxPLL.json",
+          "caseCount": 151,
+          "subgroups": [
+            "3 corner CP",
+            "Double R block",
+            "2 2x1s touching",
+            "3x1 and 2x2",
+            "4 corner CP",
+            "3x1 and 2x1s",
+            "2x1 and headlights",
+            "5 piece EP/CP",
+            "2x1",
+            "J Block",
+            "5 corner CP",
+            "Double headlights, no blocks",
+            "2 3x1s",
+            "5 2x1s",
+            "R Block",
+            "5 edge EP",
+            "R block and 2x1",
+            "2 2x1s, not touching",
+            "2,3 or 4 2x1s in these patterns",
+            "3 edge EP",
+            "2x2 and 2x1",
+            "2 2x2s",
+            "No blocks or headlights",
+            "2 2x1s in Y pattern and other stuff",
+            "4 edge EP"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Pyraminx",
+      "label": "Pyraminx",
+      "totalCases": 42,
+      "sets": [
+        {
+          "id": "L3E",
+          "label": "Last Layer",
+          "file": "/data/speedcubedb/Pyraminx/L3E.json",
+          "caseCount": 5,
+          "subgroups": [
+            "Geral"
+          ]
+        },
+        {
+          "id": "L4E",
+          "label": "Last 4 Edges",
+          "file": "/data/speedcubedb/Pyraminx/L4E.json",
+          "caseCount": 37,
+          "subgroups": [
+            "Last Layer",
+            "L3E",
+            "Flipped Edges",
+            "Polish Flip",
+            "Separated Bar",
+            "Connected Bar",
+            "No Bar"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Skewb",
+      "label": "Skewb",
+      "totalCases": 131,
+      "sets": [
+        {
+          "id": "SarahsAdvanced",
+          "label": "Sarah's Advanced",
+          "file": "/data/speedcubedb/Skewb/SarahsAdvanced.json",
+          "caseCount": 131,
+          "subgroups": [
+            "Pi + Swirl Perm",
+            "Pi + Wat Perm",
+            "Pi  + X Perm",
+            "Pi + Horizontal U Perm",
+            "Pi + Vertical U Perm",
+            "Pi + O Perm",
+            "Pi + Z Perm Conjugates",
+            "Pi + Triple Sledge",
+            "Pi + H or Z Perm",
+            "Peanut + Swirl Perm",
+            "Peanut + Wat Perm",
+            "Peanut + X Perm",
+            "Peanut + Horizontal U Perm",
+            "Peanut + Vertical U Perm",
+            "Peanut + O Perm",
+            "Peanut + Z Perm Conjugates",
+            "Peanut+ Triple Sledge",
+            "Peanut + H or Z Perm and Pure Peanut",
+            "L4C",
+            "L5C"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "SQ1",
+      "label": "Square-1",
+      "totalCases": 360,
+      "sets": [
+        {
+          "id": "SQ1CS",
+          "label": "Cube Shape",
+          "file": "/data/speedcubedb/SQ1/SQ1CS.json",
+          "caseCount": 169,
+          "subgroups": [
+            "1 Slice",
+            "2 Slices",
+            "3 Slices",
+            "4 Slices",
+            "5 Slices",
+            "6 Slices",
+            "7 Slices"
+          ]
+        },
+        {
+          "id": "SQ1CO",
+          "label": "Corner Orientation (CO)",
+          "file": "/data/speedcubedb/SQ1/SQ1CO.json",
+          "caseCount": 7,
+          "subgroups": [
+            "Geral"
+          ]
+        },
+        {
+          "id": "SQ1EO",
+          "label": "Edge Orientation (EO)",
+          "file": "/data/speedcubedb/SQ1/SQ1EO.json",
+          "caseCount": 7,
+          "subgroups": [
+            "Geral"
+          ]
+        },
+        {
+          "id": "SQ1CP",
+          "label": "Corner Permutation (CP)",
+          "file": "/data/speedcubedb/SQ1/SQ1CP.json",
+          "caseCount": 8,
+          "subgroups": [
+            "Geral"
+          ]
+        },
+        {
+          "id": "SQ1Parity",
+          "label": "SQ1 Parity",
+          "file": "/data/speedcubedb/SQ1/SQ1Parity.json",
+          "caseCount": 5,
+          "subgroups": [
+            "Geral"
+          ]
+        },
+        {
+          "id": "SQ1EP",
+          "label": "Edge Permutation (EP)",
+          "file": "/data/speedcubedb/SQ1/SQ1EP.json",
+          "caseCount": 49,
+          "subgroups": [
+            "Geral"
+          ]
+        },
+        {
+          "id": "Lin",
+          "label": "Lin",
+          "file": "/data/speedcubedb/SQ1/Lin.json",
+          "caseCount": 115,
+          "subgroups": [
+            "Lin PLL",
+            "Lin Parity PLL",
+            "Lin PLL+1"
+          ]
+        }
+      ]
+    }
+  ]
+}
