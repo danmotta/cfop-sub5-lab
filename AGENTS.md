@@ -17,3 +17,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - **Metrônomo Compartilhado:** Manter uma única instância de `useMetronome` no topo (`CfopLabApp.tsx`) compartilhada entre `TimerTab` e `SessionTab`, evitando `AudioContext` duplicado e preservando o pulso ao trocar de aba.
 - **Code-Splitting & Performance:** Manter `TimerTab` estático na entrada inicial e carregar abas secundárias (`GrimoireTab`, `F2lTab`, `SessionTab`, `HistoryTab`), drawers, modais e sub-abas de `SessionTab` via `next/dynamic(..., { ssr: false })` (usando `.then((m) => m.NamedExport)`). Manter `MultiPuzzleDiagram` e cards de grade em `React.memo`.
 - **Motor 3×3 Único:** Toda simulação de fatias 3×3 deve reutilizar `turnNxNSlice` de `src/lib/puzzleSimulators.ts` (sem duplicar lógica de rotação em outros arquivos).
+
+## Contexto de Trabalho Paralelo (Cubo)
+
+- **Conversas/worktrees:** `main` (desenvolvimento principal), `reconstrucao_resolucoes_historico` (aba Reconstrução do `TimerSolveDetailModal`: `reconstructionUtils.ts`, `reconstructionsData.ts`, `useTimerSessionsSlice.ts`) e `square_one_shuffling` (gerador de scramble do Square-1: `wcaScrambles.ts`, `puzzleSimulators.ts`, `Sq1Svg.tsx`).
+- **Antes de afirmar que algo "já foi implementado":** confirme lendo o código dos arquivos acima, nunca apenas por documentos anexados.
+- **Setup de worktree:** rode `npm.cmd install` (não há `node_modules` em worktrees novos) e use os limites de memória das regras globais ao rodar `tsc`/`next build`.
+- **Tarefas:** descreva objetivo, arquivos envolvidos, restrições e verificação (`npm.cmd run lint` + build).
