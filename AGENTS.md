@@ -18,9 +18,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - **Code-Splitting & Performance:** Manter `TimerTab` estático na entrada inicial e carregar abas secundárias (`GrimoireTab`, `F2lTab`, `SessionTab`, `HistoryTab`), drawers, modais e sub-abas de `SessionTab` via `next/dynamic(..., { ssr: false })` (usando `.then((m) => m.NamedExport)`). Manter `MultiPuzzleDiagram` e cards de grade em `React.memo`.
 - **Motor 3×3 Único:** Toda simulação de fatias 3×3 deve reutilizar `turnNxNSlice` de `src/lib/puzzleSimulators.ts` (sem duplicar lógica de rotação em outros arquivos).
 
-## Contexto de Trabalho Paralelo (Cubo)
+## Fluxo de Trabalho e Organização (Cubo)
 
-- **Conversas/worktrees:** `main` (desenvolvimento principal), `reconstrucao_resolucoes_historico` (aba Reconstrução do `TimerSolveDetailModal`: `reconstructionUtils.ts`, `reconstructionsData.ts`, `useTimerSessionsSlice.ts`) e `square_one_shuffling` (gerador de scramble do Square-1: `wcaScrambles.ts`, `puzzleSimulators.ts`, `Sq1Svg.tsx`).
-- **Antes de afirmar que algo "já foi implementado":** confirme lendo o código dos arquivos acima, nunca apenas por documentos anexados.
-- **Setup de worktree:** rode `npm.cmd install` (não há `node_modules` em worktrees novos) e use os limites de memória das regras globais ao rodar `tsc`/`next build`.
-- **Tarefas:** descreva objetivo, arquivos envolvidos, restrições e verificação (`npm.cmd run lint` + build).
+- **Pasta única + branches por tarefa:** Trabalhar na pasta principal do repositório (`C:\Users\danmo\Projetos\cubo_magico_heitor`) criando uma branch por feature/correção (`git checkout -b feat/...` ou `fix/...`) e fazendo merge na `main` ao concluir. Evitar worktrees ociosos (duplicam `node_modules` e consomem memória/disco).
+- **Arquivos-chave por módulo:**
+  - Reconstrução: `src/components/timer/TimerSolveDetailModal.tsx`, `src/lib/reconstructionUtils.ts`, `src/data/reconstructionsData.ts`, `src/hooks/store/useTimerSessionsSlice.ts`, `src/components/session/ReconStudio.tsx`.
+  - Square-1 e simuladores: `src/lib/wcaScrambles.ts`, `src/lib/puzzleSimulators.ts`, `src/components/diagrams/Sq1Svg.tsx`.
+- **Verificação no código real:** Antes de afirmar que algo "já foi implementado", confirme lendo o código-fonte diretamente — nunca confie apenas em documentos ou resumos anexados.
+- **Critério de conclusão:** Ao finalizar alterações, rode `tsc --noEmit` e `npm.cmd run lint` (e `next build` quando alterar rotas/build) respeitando os limites de memória das regras globais.
