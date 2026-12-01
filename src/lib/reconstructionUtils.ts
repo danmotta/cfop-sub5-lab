@@ -27,6 +27,33 @@ export interface ParsedReconstruction {
 
 const ROTATION_RE = /^([xyz])(2'|2|')?$/i;
 
+export function isCubeRotationToken(
+  token: string,
+  puzzle?: PuzzleKind
+): boolean {
+  if (puzzle === "sq1" || puzzle === "clock") return false;
+  return ROTATION_RE.test(token.trim());
+}
+
+export function countRealReconstructionMoves(
+  parsed: Pick<ParsedReconstruction, "flatMoves">
+): number {
+  return parsed.flatMoves.reduce(
+    (count, move) => (move.isRotation ? count : count + 1),
+    0
+  );
+}
+
+export function calculateReconstructionTps(
+  parsed: Pick<ParsedReconstruction, "flatMoves">,
+  timeSec: number
+): number | null {
+  if (!Number.isFinite(timeSec) || timeSec <= 0) return null;
+  const realMoves = countRealReconstructionMoves(parsed);
+  if (realMoves <= 0) return null;
+  return realMoves / timeSec;
+}
+
 function tokenizeMoveSegment(raw: string, puzzle: PuzzleKind): string[] {
   const cleaned = raw.trim();
   if (!cleaned) return [];
@@ -67,7 +94,7 @@ export function parseReconstruction(
     let lineRots = 0;
 
     for (const tok of tokens) {
-      const isRotation = puzzle !== "sq1" && puzzle !== "clock" && ROTATION_RE.test(tok);
+      const isRotation = isCubeRotationToken(tok, puzzle);
       const item: ReconMoveToken = {
         index: flatMoves.length + 1,
         token: tok,

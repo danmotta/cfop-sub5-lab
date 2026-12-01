@@ -19,6 +19,10 @@ import {
   simulate3x3Extended,
   type Cube3x3Faces,
 } from "@/lib/cubeSim3x3Extended";
+import {
+  calculateReconstructionTps,
+  parseReconstruction,
+} from "@/lib/reconstructionUtils";
 
 function ReconNetSvg({ faces }: { faces: Cube3x3Faces }) {
   // Net positions: [colBlock, rowBlock, faceIndex]
@@ -97,6 +101,29 @@ export function ReconStudio() {
       ELITE_RECONSTRUCTIONS[0],
     [selectedId]
   );
+
+  const reconMetricsById = useMemo(() => {
+    const map = new Map<
+      string,
+      { stm: number; tps: number | null; segmentStm: Map<string, number> }
+    >();
+    for (const item of ELITE_RECONSTRUCTIONS) {
+      const parsed = parseReconstruction(
+        item.segments.map((s) => s.moves).join("\n"),
+        "333"
+      );
+      const segmentStm = new Map<string, number>();
+      item.segments.forEach((seg, idx) => {
+        segmentStm.set(seg.id, parsed.lines[idx]?.stm ?? 0);
+      });
+      map.set(item.id, {
+        stm: parsed.stm,
+        tps: calculateReconstructionTps(parsed, item.timeSec),
+        segmentStm,
+      });
+    }
+    return map;
+  }, []);
 
   // Flatten all tokens with segment metadata
   const flatMoves = useMemo(() => {
@@ -180,6 +207,10 @@ export function ReconStudio() {
           <div className="flex flex-wrap gap-2">
             {ELITE_RECONSTRUCTIONS.map((r) => {
               const active = r.id === recon.id;
+              const metrics = reconMetricsById.get(r.id);
+              const displayStm = metrics?.stm ?? r.stm;
+              const displayTps =
+                metrics && metrics.tps !== null ? metrics.tps.toFixed(2) : "—";
               return (
                 <button
                   key={r.id}
@@ -197,7 +228,10 @@ export function ReconStudio() {
                       active ? "text-zinc-800" : "text-zinc-400"
                     }`}
                   >
-                    {r.timeSec.toFixed(2)}s · {r.stm} STM · {r.tps} TPS
+                    {r.timeSec.toFixed(2)}s · {displayStm} STM ·{" "}
+                    <span title="Movimentos reais por segundo (exclui rotações x, y, z)">
+                      {displayTps} TPS
+                    </span>
                   </div>
                 </button>
               );
@@ -377,6 +411,9 @@ export function ReconStudio() {
               {recon.segments.map((seg) => {
                 const segMoves = flatMoves.filter((m) => m.segmentId === seg.id);
                 const isActiveSeg = activeSegment?.id === seg.id && stepIndex > 0;
+                const segStm =
+                  reconMetricsById.get(recon.id)?.segmentStm.get(seg.id) ??
+                  seg.stm;
                 return (
                   <div
                     key={seg.id}
@@ -391,7 +428,7 @@ export function ReconStudio() {
                         {seg.label}
                       </span>
                       <span className="font-mono text-[10px] text-zinc-500">
-                        {seg.stm} STM
+                        {segStm} STM
                       </span>
                     </div>
                     <div className="mt-2 flex flex-wrap gap-1.5">
