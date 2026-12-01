@@ -20,6 +20,7 @@ import {
 import { simulateNxNCube } from "@/lib/puzzleSimulators";
 import {
   buildCubeDbUrl,
+  calculateReconstructionTps,
   formatCubeDbExportText,
   getReconstructionTemplate,
   parseReconstruction,
@@ -259,10 +260,7 @@ export const TimerSolveDetailModal = React.memo(function TimerSolveDetailModal({
 
   const effectiveMs = getEffectiveTimeMs(solve);
   const effectiveSec = typeof effectiveMs === "number" ? effectiveMs / 1000 : 0;
-  const tps =
-    effectiveSec > 0 && parsedRecon.stm > 0
-      ? parsedRecon.stm / effectiveSec
-      : null;
+  const tps = calculateReconstructionTps(parsedRecon, effectiveSec);
 
   const hasSavedRecon = reconDraft.trim().length > 0;
   const hasSavedComment = commentDraft.trim().length > 0;
@@ -594,7 +592,10 @@ export const TimerSolveDetailModal = React.memo(function TimerSolveDetailModal({
                         {parsedRecon.etm} ETM
                       </span>
                       {tps !== null && (
-                        <span className="rounded bg-zinc-950 px-2 py-0.5 text-emerald-300">
+                        <span
+                          title="Movimentos reais por segundo (exclui rotações x, y, z)"
+                          className="rounded bg-zinc-950 px-2 py-0.5 text-emerald-300"
+                        >
                           {tps.toFixed(2)} TPS
                         </span>
                       )}
@@ -769,7 +770,10 @@ export const TimerSolveDetailModal = React.memo(function TimerSolveDetailModal({
                     {parsedRecon.etm}
                   </div>
                 </div>
-                <div className="rounded-lg border border-zinc-800/80 bg-zinc-900/60 p-2 text-center">
+                <div
+                  title="Movimentos reais por segundo (exclui rotações x, y, z)"
+                  className="rounded-lg border border-zinc-800/80 bg-zinc-900/60 p-2 text-center"
+                >
                   <div className="text-[9px] font-semibold uppercase tracking-wider text-zinc-500">
                     TPS
                   </div>
