@@ -11,7 +11,9 @@ import {
   type TpsPoolFilter,
 } from "@/data/drillsData";
 import type { MetronomeController } from "@/hooks/useMetronome";
+import { solveAllSixCrosses } from "@/lib/crossSolver";
 import { findLegacyCaseIdForScdb } from "@/lib/speedcubedbCatalog";
+import { generate3x3WcaScrambleAsync } from "@/lib/wcaScrambles";
 import type {
   AttemptQuality,
   CaseStatus,
@@ -238,6 +240,8 @@ export function SessionTab({
     setTimerState(next);
   }, []);
 
+  const drillScrambleSeqRef = useRef<number>(0);
+
   const drawNextDrill = useCallback(
     (lastCaseId?: string, nextIdx?: number) => {
       const idx = nextIdx ?? queueIndex;
@@ -250,6 +254,7 @@ export function SessionTab({
         scdbTarget: grimoireDrillTarget,
         queueIndex: idx,
       });
+      const reqId = ++drillScrambleSeqRef.current;
       setCurrentDrill(next);
       setAlgRevealed(false);
       setPendingTimeMs(null);
@@ -260,6 +265,23 @@ export function SessionTab({
       setSelectedRotations(0);
       setPickedCrossColor(null);
       drillShownAtRef.current = performance.now();
+
+      if (next.usesFull3x3Scramble) {
+        void generate3x3WcaScrambleAsync().then((wcaScramble) => {
+          if (drillScrambleSeqRef.current !== reqId) return;
+          setCurrentDrill((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  scramble: wcaScramble,
+                  crossOptions: prev.crossOptions
+                    ? solveAllSixCrosses(wcaScramble)
+                    : undefined,
+                }
+              : prev
+          );
+        });
+      }
     },
     [
       selectedCategory,

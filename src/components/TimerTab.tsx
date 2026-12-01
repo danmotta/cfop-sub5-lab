@@ -49,6 +49,8 @@ import {
 } from "@/lib/wcaEvents";
 import {
   generateWcaScramble,
+  generateWcaScrambleAsync,
+  isAsyncWcaScrambleType,
   type GeneratedScramble,
 } from "@/lib/wcaScrambles";
 import type {
@@ -194,11 +196,43 @@ export const TimerTab = React.memo(function TimerTab({
 
   // Scramble history (Anterior / Próximo)
   const [scrambleHistory, setScrambleHistory] = useState<GeneratedScramble[]>(
-    () => [generateWcaScramble(activeScrambleType)]
+    () =>
+      isAsyncWcaScrambleType(activeScrambleType)
+        ? []
+        : [generateWcaScramble(activeScrambleType)]
   );
   const [scrambleIdx, setScrambleIdx] = useState<number>(0);
+  const [isGeneratingScramble, setIsGeneratingScramble] = useState<boolean>(
+    () => isAsyncWcaScrambleType(activeScrambleType)
+  );
+  const scrambleReqSeqRef = useRef<number>(0);
+
+  const emptyScrambleFallback = useMemo<GeneratedScramble>(() => {
+    const meta = getScrambleTypeMeta(activeScrambleType);
+    if (meta.puzzle === "relay" && meta.relayPuzzles) {
+      return {
+        text: "",
+        items: meta.relayPuzzles.map((spec) => ({
+          label: spec.label,
+          puzzle: spec.puzzle,
+          scramble: "",
+        })),
+      };
+    }
+    return {
+      text: "",
+      items: [
+        {
+          label: meta.shortLabel,
+          puzzle: meta.puzzle as PuzzleKind,
+          scramble: "",
+        },
+      ],
+    };
+  }, [activeScrambleType]);
+
   const generated =
-    scrambleHistory[scrambleIdx] ?? scrambleHistory[0] ?? generateWcaScramble(activeScrambleType);
+    scrambleHistory[scrambleIdx] ?? scrambleHistory[0] ?? emptyScrambleFallback;
   const isRelayEvent = generated.items.length > 1;
   const [relayPreviewIdx, setRelayPreviewIdx] = useState<number>(0);
   const [copiedScramble, setCopiedScramble] = useState(false);
@@ -419,15 +453,32 @@ export const TimerTab = React.memo(function TimerTab({
   }, []);
 
   const pushNextScramble = useCallback((typeToUse: ScrambleTypeId) => {
-    const fresh = generateWcaScramble(typeToUse);
-    setScrambleHistory((prev) => {
-      const next = [...prev.slice(-29), fresh];
-      setScrambleIdx(next.length - 1);
-      return next;
-    });
     relayStageSplitsRef.current = [];
     setRelayStageSplits([]);
     setRelayPreviewIdx(0);
+
+    if (!isAsyncWcaScrambleType(typeToUse)) {
+      const fresh = generateWcaScramble(typeToUse);
+      setScrambleHistory((prev) => {
+        const next = [...prev.slice(-29), fresh];
+        setScrambleIdx(next.length - 1);
+        return next;
+      });
+      setIsGeneratingScramble(false);
+      return;
+    }
+
+    const reqId = ++scrambleReqSeqRef.current;
+    setIsGeneratingScramble(true);
+    void generateWcaScrambleAsync(typeToUse).then((fresh) => {
+      if (scrambleReqSeqRef.current !== reqId) return;
+      setScrambleHistory((prev) => {
+        const next = [...prev.slice(-29), fresh];
+        setScrambleIdx(next.length - 1);
+        return next;
+      });
+      setIsGeneratingScramble(false);
+    });
   }, []);
 
   const goPrevScramble = useCallback(() => {
@@ -450,11 +501,27 @@ export const TimerTab = React.memo(function TimerTab({
 
   // Reset scramble history & in-progress relay splits when switching session or event
   useEffect(() => {
-    setScrambleHistory([generateWcaScramble(activeScrambleType)]);
-    setScrambleIdx(0);
     relayStageSplitsRef.current = [];
     setRelayStageSplits([]);
     setRelayPreviewIdx(0);
+
+    const reqId = ++scrambleReqSeqRef.current;
+    if (!isAsyncWcaScrambleType(activeScrambleType)) {
+      setScrambleHistory([generateWcaScramble(activeScrambleType)]);
+      setScrambleIdx(0);
+      setIsGeneratingScramble(false);
+      return;
+    }
+
+    setScrambleHistory([]);
+    setScrambleIdx(0);
+    setIsGeneratingScramble(true);
+    void generateWcaScrambleAsync(activeScrambleType).then((fresh) => {
+      if (scrambleReqSeqRef.current !== reqId) return;
+      setScrambleHistory([fresh]);
+      setScrambleIdx(0);
+      setIsGeneratingScramble(false);
+    });
   }, [activeSession.id, activeScrambleType]);
 
   // Unified completion handler supporting both single solves & Per-Stage Relay solves
@@ -1638,6 +1705,15 @@ export const TimerTab = React.memo(function TimerTab({
     }
 
     if (id === "scramble") {
+      if (isGeneratingScramble && !generated.text) {
+        return (
+          <div className="flex h-full items-center justify-center">
+            <p className="animate-pulse text-center font-mono text-sm font-medium text-zinc-400">
+              Gerando scramble WCA...
+            </p>
+          </div>
+        );
+      }
       if (generated.items.length === 1) {
         return (
           <div className="flex h-full items-center justify-center">
@@ -1743,18 +1819,20 @@ export const TimerTab = React.memo(function TimerTab({
           </button>
           <button
             type="button"
+            disabled={isGeneratingScramble}
             onClick={goNextScramble}
             title="Próximo embaralhamento"
-            className="inline-flex cursor-pointer items-center gap-0.5 rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 text-[10px] font-medium text-zinc-300 hover:border-amber-400/50 hover:text-amber-200"
+            className="inline-flex cursor-pointer items-center gap-0.5 rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 text-[10px] font-medium text-zinc-300 hover:border-amber-400/50 hover:text-amber-200 disabled:cursor-not-allowed disabled:opacity-35"
           >
             Próximo
             <ChevronRight className="h-3 w-3" />
           </button>
           <button
             type="button"
+            disabled={!generated.text}
             onClick={() => handleCopy(generated.text, "main")}
             title="Copiar embaralhamento"
-            className="inline-flex cursor-pointer items-center gap-1 rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 text-[10px] font-medium text-zinc-300 hover:border-zinc-700 hover:text-white"
+            className="inline-flex cursor-pointer items-center gap-1 rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 text-[10px] font-medium text-zinc-300 hover:border-zinc-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
           >
             {copiedScramble ? (
               <Check className="h-3 w-3 text-emerald-400" />
