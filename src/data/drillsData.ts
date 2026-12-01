@@ -326,6 +326,7 @@ export interface GeneratedDrill {
   moveCount?: number;
   secondaryTag?: string;
   crossOptions?: CrossColorResult[];
+  usesFull3x3Scramble?: boolean;
 }
 
 export type MemoFilter =
@@ -364,6 +365,7 @@ export function generateDrillForCategory(
         instruction:
           "Planeje toda a cruz (<= 8 movimentos) e acompanhe as peças do 1º par F2L durante a inspeção. Execute de olhos fechados sem pausar.",
         mode: "Inspeção → Execução Blindfolded",
+        usesFull3x3Scramble: true,
       };
     }
 
@@ -373,6 +375,7 @@ export function generateDrillForCategory(
       const scramble = generateF2LScramble(fullCube);
       return {
         label: fullCube ? "F2L Completo (Scramble 3x3)" : "F2L (Cruz Resolvida)",
+        usesFull3x3Scramble: fullCube,
         scramble,
         instruction: mode.tip,
         mode: mode.name,
@@ -632,6 +635,7 @@ export function generateDrillForCategory(
         instruction:
           "Use o cronômetro de planejamento (sem teto de 15s) até mapear Cruz + 1º Par completos. Em seguida execute ambos às cegas e mire cair abaixo de 12s.",
         mode: "Planejamento Progressivo",
+        usesFull3x3Scramble: true,
       };
     }
 
@@ -645,6 +649,7 @@ export function generateDrillForCategory(
           "Inspecione e escolha em menos de 4 segundos qual face possui a cruz mais curta. Clique na cor antes de executar para validar contra o solver.",
         mode: "Decisão <4,0s · 6 Cores",
         crossOptions,
+        usesFull3x3Scramble: true,
       };
     }
 
@@ -693,6 +698,7 @@ export function generateDrillForCategory(
         label: "3×3 Completo",
         scramble,
         instruction: "Resolva o cubo completo mantendo foco no exercício ativo.",
+        usesFull3x3Scramble: true,
       };
     }
   }

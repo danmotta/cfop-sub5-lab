@@ -12,6 +12,7 @@ import {
   invertAlgorithm,
 } from "@/lib/cubeUtils";
 import { calcWcaWindow } from "@/lib/timerUtils";
+import { generate3x3WcaScrambleAsync } from "@/lib/wcaScrambles";
 import type { TargetProfileId, TimerPenalty } from "@/types/cfop";
 import { ScrambleNetDiagram } from "../ScrambleNetDiagram";
 
@@ -55,6 +56,8 @@ export function PhaseDrillPanel({ active3x3Ao12Ms }: PhaseDrillPanelProps) {
   const inspStartRef = useRef<number>(0);
   const rafRef = useRef<number | null>(null);
   const inspIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const phaseReqSeqRef = useRef<number>(0);
+  const simReqSeqRef = useRef<number>(0);
 
   const buildIsolationScramble = useCallback((mode: IsolationMode): string => {
     if (mode === "cross_only") {
@@ -77,10 +80,41 @@ export function PhaseDrillPanel({ active3x3Ao12Ms }: PhaseDrillPanelProps) {
     return `${generateLastLayerScramble(oll.selectedAlg, pll.selectedAlg)} ${invertAlgorithm(ls.selectedAlg)}`.trim();
   }, []);
 
+  const refreshPhaseScramble = useCallback(
+    (mode: IsolationMode) => {
+      const reqId = ++phaseReqSeqRef.current;
+      if (mode === "cross_only") {
+        void generate3x3WcaScrambleAsync().then((scr) => {
+          if (phaseReqSeqRef.current !== reqId) return;
+          setPhaseScramble(scr);
+        });
+        return;
+      }
+      setPhaseScramble(buildIsolationScramble(mode));
+    },
+    [buildIsolationScramble]
+  );
+
+  const refreshSimScramble = useCallback(() => {
+    const reqId = ++simReqSeqRef.current;
+    void generate3x3WcaScrambleAsync().then((scr) => {
+      if (simReqSeqRef.current !== reqId) return;
+      setSimScramble(scr);
+    });
+  }, []);
+
   useEffect(() => {
-    setPhaseScramble(buildIsolationScramble("cross_only"));
-    setSimScramble(generateScramble(20));
-  }, [buildIsolationScramble]);
+    const phaseReqId = ++phaseReqSeqRef.current;
+    const simReqId = ++simReqSeqRef.current;
+    void generate3x3WcaScrambleAsync().then((scr) => {
+      if (phaseReqSeqRef.current !== phaseReqId) return;
+      setPhaseScramble(scr);
+    });
+    void generate3x3WcaScrambleAsync().then((scr) => {
+      if (simReqSeqRef.current !== simReqId) return;
+      setSimScramble(scr);
+    });
+  }, []);
 
   const stopAllTimers = useCallback(() => {
     if (rafRef.current !== null) {
@@ -149,7 +183,7 @@ export function PhaseDrillPanel({ active3x3Ao12Ms }: PhaseDrillPanelProps) {
       } else {
         setCrossSolutions(null);
       }
-      setPhaseScramble(buildIsolationScramble(isolationMode));
+      refreshPhaseScramble(isolationMode);
     } else {
       const effectiveMs =
         pendingPenalty === "DNF"
@@ -165,7 +199,7 @@ export function PhaseDrillPanel({ active3x3Ao12Ms }: PhaseDrillPanelProps) {
           ? [{ ms: rawMs, penalty: pendingPenalty, effectiveMs, ghostMs }]
           : [...prev, { ms: rawMs, penalty: pendingPenalty, effectiveMs, ghostMs }]
       );
-      setSimScramble(generateScramble(20));
+      refreshSimScramble();
     }
   };
 
@@ -271,7 +305,7 @@ export function PhaseDrillPanel({ active3x3Ao12Ms }: PhaseDrillPanelProps) {
                   type="button"
                   onClick={() => {
                     setIsolationMode(m.id);
-                    setPhaseScramble(buildIsolationScramble(m.id));
+                    refreshPhaseScramble(m.id);
                     setCrossSolutions(null);
                   }}
                   className={`cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
@@ -287,7 +321,7 @@ export function PhaseDrillPanel({ active3x3Ao12Ms }: PhaseDrillPanelProps) {
             <button
               type="button"
               onClick={() => {
-                setPhaseScramble(buildIsolationScramble(isolationMode));
+                refreshPhaseScramble(isolationMode);
                 setCrossSolutions(null);
               }}
               className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-300 hover:text-white"

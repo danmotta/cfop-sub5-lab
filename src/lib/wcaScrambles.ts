@@ -695,3 +695,163 @@ export function generateWcaScramble(type: ScrambleTypeId): GeneratedScramble {
     items: [{ label: meta.shortLabel, puzzle: singlePuzzle, scramble: scr }],
   };
 }
+
+const WCA_CUBING_EVENT_IDS = new Set<ScrambleTypeId>([
+  "333",
+  "222",
+  "444",
+  "555",
+  "666",
+  "777",
+  "333oh",
+  "333bf",
+  "333fm",
+  "clock",
+  "minx",
+  "pyram",
+  "skewb",
+  "sq1",
+  "444bf",
+  "555bf",
+]);
+
+type CubingScrambleModule = typeof import("cubing/scramble");
+
+let cubingScrambleModulePromise: Promise<CubingScrambleModule> | null = null;
+
+function loadCubingScrambleModule(): Promise<CubingScrambleModule> | null {
+  if (typeof window === "undefined") return null;
+  if (!cubingScrambleModulePromise) {
+    cubingScrambleModulePromise = import("cubing/scramble");
+  }
+  return cubingScrambleModulePromise;
+}
+
+export function isAsyncWcaScrambleType(type: ScrambleTypeId): boolean {
+  if (WCA_CUBING_EVENT_IDS.has(type)) return true;
+  const meta = getScrambleTypeMeta(type);
+  if (meta.puzzle === "relay" && meta.relayPuzzles) {
+    return meta.relayPuzzles.some((spec) =>
+      WCA_CUBING_EVENT_IDS.has(spec.scrambleType)
+    );
+  }
+  return false;
+}
+
+function formatCubingScrambleText(type: ScrambleTypeId, raw: string): string {
+  const trimmed = raw.trim();
+  if (type === "sq1") {
+    return trimmed.replace(/\(\s*(-?\d+)\s*,\s*(-?\d+)\s*\)/g, "($1,$2)");
+  }
+  if (type === "minx") {
+    return trimmed
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .join("  ");
+  }
+  return trimmed.replace(/\s+/g, " ");
+}
+
+async function generateRawWcaScrambleAsync(
+  type: ScrambleTypeId
+): Promise<GeneratedScramble> {
+  const meta = getScrambleTypeMeta(type);
+
+  if (meta.puzzle === "relay" && meta.relayPuzzles) {
+    const items: GeneratedScrambleItem[] = await Promise.all(
+      meta.relayPuzzles.map(async (spec) => {
+        const sub = await generateRawWcaScrambleAsync(spec.scrambleType);
+        return {
+          label: spec.label,
+          puzzle: spec.puzzle,
+          scramble: sub.text,
+        };
+      })
+    );
+    const text = items.map((it) => `${it.label}: ${it.scramble}`).join("\n");
+    return { text, items };
+  }
+
+  if (!WCA_CUBING_EVENT_IDS.has(type)) {
+    return generateWcaScramble(type);
+  }
+
+  try {
+    const modPromise = loadCubingScrambleModule();
+    if (!modPromise) {
+      return generateWcaScramble(type);
+    }
+    const { randomScrambleForEvent } = await modPromise;
+    const alg = await randomScrambleForEvent(type);
+    const scr = formatCubingScrambleText(type, alg.toString());
+    if (!scr) {
+      return generateWcaScramble(type);
+    }
+    return {
+      text: scr,
+      items: [
+        {
+          label: meta.shortLabel,
+          puzzle: meta.puzzle as PuzzleKind,
+          scramble: scr,
+        },
+      ],
+    };
+  } catch {
+    return generateWcaScramble(type);
+  }
+}
+
+const prefetchedQueue = new Map<ScrambleTypeId, GeneratedScramble[]>();
+const inflightPrefetch = new Map<ScrambleTypeId, Promise<void>>();
+
+export function prefetchWcaScramble(type: ScrambleTypeId): void {
+  if (typeof window === "undefined") return;
+  if (!isAsyncWcaScrambleType(type)) return;
+
+  const queued = prefetchedQueue.get(type);
+  if (queued && queued.length >= 1) return;
+  if (inflightPrefetch.has(type)) return;
+
+  const task = generateRawWcaScrambleAsync(type)
+    .then((result) => {
+      const list = prefetchedQueue.get(type) ?? [];
+      if (list.length < 2) {
+        list.push(result);
+        prefetchedQueue.set(type, list);
+      }
+    })
+    .catch(() => {
+      // Fallback handled on demand
+    })
+    .finally(() => {
+      inflightPrefetch.delete(type);
+    });
+
+  inflightPrefetch.set(type, task);
+}
+
+export async function generateWcaScrambleAsync(
+  type: ScrambleTypeId
+): Promise<GeneratedScramble> {
+  if (!isAsyncWcaScrambleType(type)) {
+    return generateWcaScramble(type);
+  }
+
+  const queued = prefetchedQueue.get(type);
+  if (queued && queued.length > 0) {
+    const next = queued.shift()!;
+    prefetchWcaScramble(type);
+    return next;
+  }
+
+  const fresh = await generateRawWcaScrambleAsync(type);
+  prefetchWcaScramble(type);
+  return fresh;
+}
+
+export async function generate3x3WcaScrambleAsync(): Promise<string> {
+  const res = await generateWcaScrambleAsync("333");
+  return res.text;
+}

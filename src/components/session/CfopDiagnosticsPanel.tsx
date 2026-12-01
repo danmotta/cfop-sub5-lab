@@ -19,7 +19,7 @@ import {
   PERIODIZATION_WEEKS,
   STYLE_TRACKS,
 } from "@/data/trainingSpecData";
-import { generateScramble } from "@/lib/cubeUtils";
+import { generate3x3WcaScrambleAsync } from "@/lib/wcaScrambles";
 import type {
   DrillCategory,
   StyleTrackId,
@@ -54,7 +54,7 @@ export function CfopDiagnosticsPanel({
   onLaunchExercise,
 }: CfopDiagnosticsPanelProps) {
   const [multiSplitOpen, setMultiSplitOpen] = useState(false);
-  const [benchScramble, setBenchScramble] = useState("R U R' U' F2 D R2 U' L2 B2");
+  const [benchScramble, setBenchScramble] = useState("Gerando scramble WCA...");
   const [splitStep, setSplitStep] = useState<number>(-1); // -1 idle, 0..4 running stages, 5 done
   const [elapsedMs, setElapsedMs] = useState(0);
   const [capturedMarks, setCapturedMarks] = useState<number[]>([]);
@@ -65,9 +65,22 @@ export function CfopDiagnosticsPanel({
   const rafRef = useRef<number | null>(null);
   const splitStepRef = useRef(splitStep);
   splitStepRef.current = splitStep;
+  const benchReqSeqRef = useRef<number>(0);
+
+  const loadBenchScramble = () => {
+    const reqId = ++benchReqSeqRef.current;
+    void generate3x3WcaScrambleAsync().then((scr) => {
+      if (benchReqSeqRef.current !== reqId) return;
+      setBenchScramble(scr);
+    });
+  };
 
   useEffect(() => {
-    setBenchScramble(generateScramble(20));
+    const reqId = ++benchReqSeqRef.current;
+    void generate3x3WcaScrambleAsync().then((scr) => {
+      if (benchReqSeqRef.current !== reqId) return;
+      setBenchScramble(scr);
+    });
   }, []);
 
   const stopRaf = () => {
@@ -396,7 +409,7 @@ export function CfopDiagnosticsPanel({
                   stopRaf();
                   setSplitStep(-1);
                   setCapturedMarks([]);
-                  setBenchScramble(generateScramble(20));
+                  loadBenchScramble();
                 }}
                 className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-300 hover:text-white"
               >
