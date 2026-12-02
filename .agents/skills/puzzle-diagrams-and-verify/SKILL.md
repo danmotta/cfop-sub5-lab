@@ -36,6 +36,7 @@ description: >-
 2. **Engine & Catalog checks:**
    - Run Cross Solver (`120/120`), Two-Sided PLL (`84/84`), and Pro Reconstructions (`3/3` solved `100%`) against compiled current `src/lib/` + `src/data/reconstructionsData.ts`.
    - Run catalog check (`8 models, 43 sets, 6576 cases, 0 errors`).
+   - Validate all 16 base WCA events from `cubing/scramble` against `src/lib/puzzleSimulators.ts` and preserve `formatCubingScrambleText` normalization (`sq1` `(a, b)` -> `(a,b)`, `minx` newlines -> double spaces). **Node gotcha:** never run `cubing/scramble` with `node --input-type=module` (spawned worker threads fail with `ERR_INPUT_TYPE_NOT_ALLOWED`); use a CJS async IIFE with dynamic `await import("cubing/scramble")` piped to `node`.
 3. **TypeScript & Production Build (PowerShell caps):**
    - `.\node_modules\.bin\tsc.cmd --noEmit` (`NODE_OPTIONS="--max-old-space-size=384 --v8-pool-size=1"`)
    - `npm.cmd run build` (`NODE_OPTIONS="--max-old-space-size=512 --v8-pool-size=1"` and `RAYON_NUM_THREADS="1"`)

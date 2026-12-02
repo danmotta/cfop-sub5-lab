@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import { APP_NAME, APP_TAGLINE } from "@/lib/version";
 import "./globals.css";
 
 const inter = Inter({
@@ -14,10 +15,26 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+const PAGE_TITLE = `${APP_NAME} — ${APP_TAGLINE}`;
+const PAGE_DESCRIPTION =
+  "Laboratório completo de speedcubing em português: Timer WCA multi-puzzle, Grimório SpeedCubeDB, F2L (41 casos), Sessões Focadas (≤ 10 min), Recon Studio (TPS) e evolução offline privada no navegador.";
+
 export const metadata: Metadata = {
-  title: "CFOP Sub-5 Lab — Grimório OLL/PLL & Micro-Sessões",
-  description:
-    "Centralizador pessoal de 57 OLL e 21 PLL integrado a micro-sessões focadas (≤ 10 min) para eliminar pausas no Cross/F2L e consolidar Última Camada.",
+  title: PAGE_TITLE,
+  description: PAGE_DESCRIPTION,
+  applicationName: APP_NAME,
+  openGraph: {
+    title: PAGE_TITLE,
+    description: PAGE_DESCRIPTION,
+    siteName: APP_NAME,
+    locale: "pt_BR",
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: PAGE_TITLE,
+    description: PAGE_DESCRIPTION,
+  },
 };
 
 export default function RootLayout({

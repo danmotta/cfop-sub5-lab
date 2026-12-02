@@ -38,7 +38,12 @@ const STAGE_OPTIONS: { id: CaseStage; label: string; hint: string }[] = [
   { id: "CUSTOM", label: "CUSTOM", hint: "Conjunto próprio" },
 ];
 
-export function NewAlgModal({ open, onClose, onCreate }: NewAlgModalProps) {
+export function NewAlgModal(props: NewAlgModalProps) {
+  if (!props.open) return null;
+  return <NewAlgModalContent {...props} />;
+}
+
+function NewAlgModalContent({ onClose, onCreate }: NewAlgModalProps) {
   const titleId = useId();
   const codeInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -56,38 +61,22 @@ export function NewAlgModal({ open, onClose, onCreate }: NewAlgModalProps) {
   const [copiedSetup, setCopiedSetup] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  // Reset and autofocus on open (UI Skills accessibility pattern)
+  // Autofocus on mount (UI Skills accessibility pattern)
   useEffect(() => {
-    if (!open) return;
-    setStage("F2L");
-    setCustomStageName("");
-    setCode("");
-    setCategory("");
-    setSelectedAlg("");
-    setNotes("");
-    setStatus("aprendendo");
-    setHideDiagram(false);
-    setTopGrid(createEmptyTopGrid());
-    setSideBars(createEmptySideBars());
-    setSubmitError(null);
-
     const t = setTimeout(() => {
       codeInputRef.current?.focus();
     }, 30);
     return () => clearTimeout(t);
-  }, [open]);
+  }, []);
 
   // Escape to close
   useEffect(() => {
-    if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
+  }, [onClose]);
 
   const notation = validateCubeNotation(selectedAlg);
   const setupPreview = notation.valid ? invertAlgorithm(selectedAlg) : "";

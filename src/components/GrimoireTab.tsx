@@ -89,7 +89,7 @@ export function GrimoireTab({
   const [selectedModel, setSelectedModel] = useState<string>("3x3");
   const [selectedSetId, setSelectedSetId] = useState<string>("OLL");
   const [activeSetData, setActiveSetData] = useState<ScdbSetData | null>(null);
-  const [loadingSet, setLoadingSet] = useState<boolean>(true);
+  const [loadedSetKey, setLoadedSetKey] = useState<string | null>(null);
   const [setError, setSetError] = useState<string | null>(null);
 
   const [subgroupFilter, setSubgroupFilter] = useState<string>("ALL");
@@ -97,16 +97,15 @@ export function GrimoireTab({
   const [searchQuery, setSearchQuery] = useState("");
   const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [sortMode, setSortMode] = useState<CaseSortMode>("default");
-
-  useEffect(() => {
+  const [sortMode, setSortMode] = useState<CaseSortMode>(() => {
+    if (typeof window === "undefined") return "default";
     try {
       const saved = window.localStorage.getItem(SORT_PREF_KEY);
-      if (saved === "study" || saved === "default") setSortMode(saved);
+      return saved === "study" || saved === "default" ? saved : "default";
     } catch {
-      // ignore
+      return "default";
     }
-  }, []);
+  });
 
   const handleSortModeChange = (mode: CaseSortMode) => {
     setSortMode(mode);
@@ -141,7 +140,6 @@ export function GrimoireTab({
           setManifestError(
             err instanceof Error ? err.message : "Erro ao carregar catálogo."
           );
-          setLoadingSet(false);
         }
       });
     return () => {
@@ -155,26 +153,36 @@ export function GrimoireTab({
     return manifest.models.find((m) => m.id === selectedModel) ?? manifest.models[0] ?? null;
   }, [manifest, selectedModel]);
 
-  useEffect(() => {
-    if (selectedModel === CUSTOM_MODEL_ID || !activeModelMeta) return;
-    const validSet = activeModelMeta.sets.some((s) => s.id === selectedSetId);
-    const targetSet = validSet
+  const effectiveSetId = useMemo(() => {
+    if (selectedModel === CUSTOM_MODEL_ID || !activeModelMeta) return "";
+    return activeModelMeta.sets.some((s) => s.id === selectedSetId)
       ? selectedSetId
       : activeModelMeta.sets[0]?.id ?? "";
-    if (targetSet !== selectedSetId) {
-      setSelectedSetId(targetSet);
+  }, [selectedModel, activeModelMeta, selectedSetId]);
+
+  const currentSetKey =
+    activeModelMeta && effectiveSetId
+      ? `${activeModelMeta.id}:${effectiveSetId}`
+      : null;
+
+  const loadingSet =
+    selectedModel !== CUSTOM_MODEL_ID &&
+    !manifestError &&
+    !setError &&
+    (!currentSetKey || loadedSetKey !== currentSetKey);
+
+  useEffect(() => {
+    if (selectedModel === CUSTOM_MODEL_ID || !activeModelMeta || !effectiveSetId) {
       return;
     }
-    if (!targetSet) return;
-
+    const targetKey = `${activeModelMeta.id}:${effectiveSetId}`;
     let cancelled = false;
-    setLoadingSet(true);
-    setSetError(null);
-    fetchScdbSet(activeModelMeta.id, targetSet)
+    fetchScdbSet(activeModelMeta.id, effectiveSetId)
       .then((data) => {
         if (!cancelled) {
           setActiveSetData(data);
-          setLoadingSet(false);
+          setSetError(null);
+          setLoadedSetKey(targetKey);
           setVisibleLimit(PAGE_SIZE);
         }
       })
@@ -183,13 +191,13 @@ export function GrimoireTab({
           setSetError(
             err instanceof Error ? err.message : "Erro ao carregar conjunto."
           );
-          setLoadingSet(false);
+          setLoadedSetKey(targetKey);
         }
       });
     return () => {
       cancelled = true;
     };
-  }, [selectedModel, selectedSetId, activeModelMeta]);
+  }, [selectedModel, effectiveSetId, activeModelMeta]);
 
   const resolvedScdbItems = useMemo(() => {
     if (!activeSetData || selectedModel === CUSTOM_MODEL_ID) return [];

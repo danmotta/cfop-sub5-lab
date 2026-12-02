@@ -11,14 +11,12 @@ import {
   Copy,
   Edit3,
   FileUp,
-  MessageSquare,
   Plus,
   RefreshCw,
   ShieldAlert,
   Sliders,
   Trash2,
   Volume2,
-  X,
 } from "lucide-react";
 import type { MetronomeController } from "@/hooks/useMetronome";
 import { useQiyiTimer } from "@/hooks/useQiyiTimer";
@@ -27,7 +25,6 @@ import {
   clampLayoutToArena,
   getDefaultTimerLayout,
   loadTimerLayout,
-  MODULE_CONSTRAINTS,
   saveTimerLayout,
   type TimerLayoutState,
   type TimerModuleId,

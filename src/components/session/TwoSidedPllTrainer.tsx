@@ -164,7 +164,9 @@ export function TwoSidedPllTrainer({
 }: TwoSidedPllTrainerProps) {
   const [requireAuf, setRequireAuf] = useState(false);
   const [slowestOnly, setSlowestOnly] = useState(false);
-  const [quiz, setQuiz] = useState<TwoSidedPllQuizItem | null>(null);
+  const [quiz, setQuiz] = useState<TwoSidedPllQuizItem | null>(() =>
+    generateTwoSidedPllQuiz(TWO_SIDED_PLL_CASES)
+  );
   const [selectedAuf, setSelectedAuf] = useState<AufOption>("");
   const [liveMs, setLiveMs] = useState(0);
   const [result, setResult] = useState<{
@@ -215,24 +217,34 @@ export function TwoSidedPllTrainer({
   }, [slowestOnly, slowestCodes]);
 
   useEffect(() => {
-    nextQuestion();
+    startRef.current = performance.now();
+    const tick = () => {
+      setLiveMs(Math.round(performance.now() - startRef.current));
+      rafRef.current = requestAnimationFrame(tick);
+    };
+    rafRef.current = requestAnimationFrame(tick);
     return () => stopTimer();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleAnswer = (pllCode: string) => {
-    if (!quiz || result) return;
-    stopTimer();
-    const reactionMs = Math.max(50, Math.round(performance.now() - startRef.current));
-    setLiveMs(reactionMs);
+  const handleAnswer = useCallback(
+    (pllCode: string) => {
+      if (!quiz || result) return;
+      stopTimer();
+      const reactionMs = Math.max(
+        50,
+        Math.round(performance.now() - startRef.current)
+      );
+      setLiveMs(reactionMs);
 
-    const pllOk = pllCode === quiz.pllCode;
-    const aufOk = !requireAuf || selectedAuf === quiz.expectedAuf;
-    const correct = pllOk && aufOk;
+      const pllOk = pllCode === quiz.pllCode;
+      const aufOk = !requireAuf || selectedAuf === quiz.expectedAuf;
+      const correct = pllOk && aufOk;
 
-    onRecordAttempt(quiz.pllCode, correct, reactionMs);
-    setResult({ correct, chosenPll: pllCode, reactionMs });
-  };
+      onRecordAttempt(quiz.pllCode, correct, reactionMs);
+      setResult({ correct, chosenPll: pllCode, reactionMs });
+    },
+    [quiz, result, requireAuf, selectedAuf, onRecordAttempt]
+  );
 
   // Global stats summary
   const summary = useMemo(() => {

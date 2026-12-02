@@ -1,6 +1,6 @@
 {
-  "name": "cfop-sub5-lab",
-  "version": "0.1.0",
+  "name": "cubolab",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -9,7 +9,6 @@
     "lint": "eslint"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.119.2",
     "cubing": "^0.66.1",
     "lucide-react": "^1.82.0",
     "next": "16.4.6",

@@ -61,13 +61,6 @@ export function ScdbCaseDrawer({
   onResetStats,
 }: ScdbCaseDrawerProps) {
   const titleId = useId();
-  const [algInput, setAlgInput] = useState("");
-  const [notesInput, setNotesInput] = useState("");
-  const [activeOriIndex, setActiveOriIndex] = useState(0);
-  const [copiedField, setCopiedField] = useState<"alg" | "setup" | null>(null);
-  const [variantLabel, setVariantLabel] = useState("");
-  const [variantAlg, setVariantAlg] = useState("");
-  const [variantError, setVariantError] = useState<string | null>(null);
 
   const legacyId = useMemo(
     () => (scdbCase ? findLegacyCaseIdForScdb(scdbCase) : null),
@@ -79,16 +72,13 @@ export function ScdbCaseDrawer({
     return resolveScdbCaseState(scdbCase, overrides, legacyCasesById);
   }, [scdbCase, overrides, legacyCasesById]);
 
-  useEffect(() => {
-    if (scdbCase && resolved) {
-      setAlgInput(resolved.selectedAlg);
-      setNotesInput(resolved.notes);
-      setActiveOriIndex(0);
-      setVariantLabel("");
-      setVariantAlg("");
-      setVariantError(null);
-    }
-  }, [scdbCase?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [algInput, setAlgInput] = useState(resolved?.selectedAlg ?? "");
+  const [notesInput, setNotesInput] = useState(resolved?.notes ?? "");
+  const [activeOriIndex, setActiveOriIndex] = useState(0);
+  const [copiedField, setCopiedField] = useState<"alg" | "setup" | null>(null);
+  const [variantLabel, setVariantLabel] = useState("");
+  const [variantAlg, setVariantAlg] = useState("");
+  const [variantError, setVariantError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!scdbCase) return;

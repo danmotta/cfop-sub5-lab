@@ -155,35 +155,38 @@ export function SessionTab({
   );
   const [tpsPool, setTpsPool] = useState<TpsPoolFilter>("all");
 
+  // Active session state
+  const [phase, setPhase] = useState<SessionPhase>("config");
+
   const customCasesCount = useMemo(
     () => cases.filter((c) => c.isCustomCase).length,
     [cases]
   );
 
-  // Sync incoming initialCategory or Grimoire drill target
-  useEffect(() => {
+  // Sync incoming initialCategory or Grimoire drill target without setState in useEffect
+  const [prevGrimoireTarget, setPrevGrimoireTarget] = useState(grimoireDrillTarget);
+  if (grimoireDrillTarget !== prevGrimoireTarget) {
+    setPrevGrimoireTarget(grimoireDrillTarget);
     if (grimoireDrillTarget && grimoireDrillTarget.cases.length > 0) {
       setSubTab("exercises");
       setExerciseGroup("classic");
       setSelectedCategory("scdb_set_drill");
       setPhase("config");
     }
-  }, [grimoireDrillTarget]);
+  }
 
-  useEffect(() => {
+  const [prevInitialCategory, setPrevInitialCategory] = useState(initialCategory);
+  if (initialCategory !== prevInitialCategory) {
+    setPrevInitialCategory(initialCategory);
     if (initialCategory) {
       setSubTab("exercises");
-      if (CLASSIC_IDS.includes(initialCategory)) {
-        setExerciseGroup("classic");
-      } else {
-        setExerciseGroup("spec");
-      }
+      setExerciseGroup(
+        CLASSIC_IDS.includes(initialCategory) ? "classic" : "spec"
+      );
       setSelectedCategory(initialCategory);
     }
-  }, [initialCategory]);
+  }
 
-  // Active session state
-  const [phase, setPhase] = useState<SessionPhase>("config");
   const [remainingSec, setRemainingSec] = useState(480);
   const [sessionPaused, setSessionPaused] = useState(false);
   const [sessionEndedAlert, setSessionEndedAlert] = useState(false);

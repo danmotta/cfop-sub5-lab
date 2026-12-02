@@ -60,10 +60,10 @@ export function CaseDrawer({
   onDeleteCustomCase,
 }: CaseDrawerProps) {
   const titleId = useId();
-  const [algInput, setAlgInput] = useState("");
-  const [notesInput, setNotesInput] = useState("");
-  const [codeInput, setCodeInput] = useState("");
-  const [categoryInput, setCategoryInput] = useState("");
+  const [algInput, setAlgInput] = useState(cfopCase?.selectedAlg ?? "");
+  const [notesInput, setNotesInput] = useState(cfopCase?.notes ?? "");
+  const [codeInput, setCodeInput] = useState(cfopCase?.code ?? "");
+  const [categoryInput, setCategoryInput] = useState(cfopCase?.category ?? "");
   const [copiedField, setCopiedField] = useState<"alg" | "setup" | null>(null);
 
   // New personal variant form
@@ -73,19 +73,6 @@ export function CaseDrawer({
 
   // Inline 2-step delete confirmation for custom cases
   const [confirmingDeleteCase, setConfirmingDeleteCase] = useState(false);
-
-  useEffect(() => {
-    if (cfopCase) {
-      setAlgInput(cfopCase.selectedAlg);
-      setNotesInput(cfopCase.notes);
-      setCodeInput(cfopCase.code);
-      setCategoryInput(cfopCase.category);
-      setVariantLabel("");
-      setVariantAlg("");
-      setVariantError(null);
-      setConfirmingDeleteCase(false);
-    }
-  }, [cfopCase]);
 
   useEffect(() => {
     if (!cfopCase) return;

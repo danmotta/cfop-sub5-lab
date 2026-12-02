@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Circle,
   Download,
-  Gauge,
   Play,
   RotateCcw,
   Timer,
@@ -64,7 +63,9 @@ export function CfopDiagnosticsPanel({
   const lastMarkMsRef = useRef<number>(0);
   const rafRef = useRef<number | null>(null);
   const splitStepRef = useRef(splitStep);
-  splitStepRef.current = splitStep;
+  useEffect(() => {
+    splitStepRef.current = splitStep;
+  }, [splitStep]);
   const benchReqSeqRef = useRef<number>(0);
 
   const loadBenchScramble = () => {
