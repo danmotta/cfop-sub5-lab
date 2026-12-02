@@ -5,10 +5,9 @@ import dynamic from "next/dynamic";
 import {
   BookOpen,
   Boxes,
-  Cloud,
-  CloudOff,
   Download,
   Gauge,
+  HardDrive,
   History,
   Timer,
   Upload,
@@ -16,6 +15,7 @@ import {
 import { useLabStore } from "@/hooks/useLabStore";
 import { useMetronome } from "@/hooks/useMetronome";
 import { computeSessionStats } from "@/lib/timerUtils";
+import { APP_NAME, APP_VERSION } from "@/lib/version";
 import type {
   CfopCase,
   DrillCategory,
@@ -84,8 +84,6 @@ export function CfopLabApp() {
     twoSidedPllStats,
     metronomeSettings,
     hydrated,
-    syncStatus,
-    isSupabaseConfigured,
     updateCase,
     setCaseStatus,
     addCustomCase,
@@ -271,9 +269,14 @@ export function CfopLabApp() {
               <span className="rounded-[2px] bg-amber-400" />
             </div>
             <div>
-              <h1 className="text-base font-extrabold tracking-tight text-zinc-50">
-                CFOP Sub-5 Lab
-              </h1>
+              <div className="flex items-center gap-2">
+                <h1 className="text-base font-extrabold tracking-tight text-zinc-50">
+                  {APP_NAME}
+                </h1>
+                <span className="rounded-md border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-300">
+                  v{APP_VERSION}
+                </span>
+              </div>
               <p className="text-[11px] tabular-nums text-zinc-400">
                 Timer WCA · 41 F2L · 57 OLL · 21 PLL
                 {customCount > 0 ? ` · +${customCount} Custom` : ""}
@@ -281,31 +284,14 @@ export function CfopLabApp() {
             </div>
           </div>
 
-          {/* Right Utilities: Sync Status + Backup Export/Import */}
+          {/* Right Utilities: Local Privacy Status + Backup Export/Import */}
           <div className="flex items-center gap-2">
             <span
-              title={
-                isSupabaseConfigured
-                  ? "Sincronização Supabase ativa"
-                  : "Armazenamento local imediato (localStorage). Configure NEXT_PUBLIC_SUPABASE_URL e ANON_KEY para nuvem."
-              }
+              title="Seus tempos, sessões e algoritmos ficam salvos de forma privada neste navegador. Use Exportar/Importar para backup ou troca de dispositivo."
               className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900/80 px-2.5 py-1.5 text-[11px] font-medium text-zinc-400"
             >
-              {isSupabaseConfigured ? (
-                <>
-                  <Cloud className="h-3.5 w-3.5 text-emerald-400" />
-                  {syncStatus === "syncing"
-                    ? "Sincronizando..."
-                    : syncStatus === "error"
-                      ? "Sync offline"
-                      : "Supabase Sync"}
-                </>
-              ) : (
-                <>
-                  <CloudOff className="h-3.5 w-3.5 text-zinc-500" />
-                  Local
-                </>
-              )}
+              <HardDrive className="h-3.5 w-3.5 text-emerald-400" />
+              Salvo neste dispositivo
             </span>
 
             <button
@@ -420,7 +406,7 @@ export function CfopLabApp() {
       >
         {!hydrated ? (
           <div className="py-20 text-center text-xs text-zinc-500">
-            Carregando CFOP Sub-5 Lab...
+            Carregando {APP_NAME}...
           </div>
         ) : (
           <>
@@ -536,6 +522,7 @@ export function CfopLabApp() {
       {/* OLL/PLL/Custom Slide-over Drawer */}
       {drawerCase && (
         <CaseDrawer
+          key={drawerCase.id}
           cfopCase={drawerCase}
           onClose={() => setDrawerCaseId(null)}
           onUpdate={updateCase}
@@ -558,6 +545,7 @@ export function CfopLabApp() {
       {/* F2L Slide-over Drawer */}
       {f2lDrawerCase && (
         <F2lCaseDrawer
+          key={`${f2lDrawerCase.id}-${activeF2lSlot}`}
           f2lCase={f2lDrawerCase}
           activeSlot={activeF2lSlot}
           onChangeSlot={setActiveF2lSlot}
@@ -578,6 +566,7 @@ export function CfopLabApp() {
       {/* SpeedCubeDB Multi-Model Slide-over Drawer */}
       {drawerScdbCase && (
         <ScdbCaseDrawer
+          key={drawerScdbCase.id}
           scdbCase={drawerScdbCase}
           overrides={scdbOverrides}
           legacyCasesById={legacyCasesById}
@@ -594,6 +583,11 @@ export function CfopLabApp() {
           onResetStats={resetScdbCaseStats}
         />
       )}
+
+      {/* Discreet Footer */}
+      <footer className="mt-10 border-t border-zinc-900/90 py-4 text-center text-[11px] text-zinc-500">
+        {APP_NAME} v{APP_VERSION} · Armazenamento local privado no navegador
+      </footer>
     </div>
   );
 }

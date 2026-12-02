@@ -147,18 +147,13 @@ export function ReconStudio() {
   }, [recon]);
 
   useEffect(() => {
-    setStepIndex(0);
-    setPlaying(false);
-  }, [selectedId]);
-
-  useEffect(() => {
-    if (!playing) return;
-    if (stepIndex >= flatMoves.length) {
-      setPlaying(false);
-      return;
-    }
+    if (!playing || stepIndex >= flatMoves.length) return;
     const id = setTimeout(() => {
-      setStepIndex((s) => Math.min(flatMoves.length, s + 1));
+      setStepIndex((s) => {
+        const next = Math.min(flatMoves.length, s + 1);
+        if (next >= flatMoves.length) setPlaying(false);
+        return next;
+      });
     }, speedMs);
     return () => clearTimeout(id);
   }, [playing, stepIndex, flatMoves.length, speedMs]);
@@ -215,7 +210,11 @@ export function ReconStudio() {
                 <button
                   key={r.id}
                   type="button"
-                  onClick={() => setSelectedId(r.id)}
+                  onClick={() => {
+                    setSelectedId(r.id);
+                    setStepIndex(0);
+                    setPlaying(false);
+                  }}
                   className={`cursor-pointer rounded-xl border px-3 py-2 text-left transition ${
                     active
                       ? "border-amber-400 bg-amber-400 text-zinc-950"

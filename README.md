@@ -1,36 +1,65 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CuboLab `v1.0.0`
 
-## Getting Started
+**CuboLab** é um laboratório completo de speedcubing em português (`pt-BR`) focado em treino deliberado, acompanhamento de médias WCA e domínio de algoritmos — funcionando **100% offline no navegador**, com total privacidade para cada usuário.
 
-First, run the development server:
+---
+
+## Principais Funcionalidades
+
+- **Timer WCA Multi-Puzzle**
+  - Embaralhamentos oficiais *random-state* via `cubing/scramble` para todas as modalidades WCA (`2×2` a `7×7`, `3×3 OH`, `BLD`, `Megaminx`, `Pyraminx`, `Skewb`, `Square-1`, `Clock`), além de Relays/Guildford e subconjuntos customizados.
+  - Visualização 2D/SVG dos embaralhamentos, inspeção WCA (15s), entrada por espaço, digitação manual ou **Timer QiYi / Stackmat via cabo P2 (áudio)**.
+  - Estatísticas em tempo real (`Single`, `Ao5`, `Ao12`, `Ao50`, `Ao100`, `BPA`/`WPA`, gráficos de tendência), múltiplas sessões organizáveis e **importação de sessões do csTimer**.
+  - **Reconstrução por solve estilo CubeDB.net** com contagem de movimentos (STM), cálculo de **TPS sem rotações de cubo** e replay interativo passo a passo.
+
+- **Grimório Completo (SpeedCubeDB)**
+  - Catálogo multi-puzzle carregado sob demanda com conjuntos de `2×2`, `3×3`, `4×4`, `5×5`, `Megaminx`, `Pyraminx`, `Skewb` e `Square-1`.
+  - Variantes da comunidade, variantes pessoais, notas, marcação de status (`Novo`, `Aprendendo`, `Revisando`, `Dominado`) e envio direto de conjuntos para treino focado.
+
+- **Laboratório F2L (41 Casos)**
+  - Diagramas isométricos multi-slot (`FR`, `FL`, `BR`, `BL`), adaptação automática de algoritmos por slot e notas intuitivas.
+
+- **Sessão Focada (≤ 10 min)**
+  - Micro-sessões estruturadas para eliminar pausas e evoluir consistência: drills de Cross, F2L blind/lookahead, OLL/PLL/conjuntos do Grimório, **Reconhecimento de PLL 2 Lados**, **Diagnóstico CFOP por splits**, **Recon Studio** (análise de reconstruções de elite) e **Metrônomo integrado** compartilhado entre abas.
+
+- **Histórico & Evolução**
+  - Acompanhamento de sessões focadas, evolução de recordes pessoais (PB) no Timer 3×3 e priorização automática de casos que precisam de revisão.
+
+---
+
+## Privacidade & Armazenamento Offline
+
+Cada pessoa que acessa o CuboLab tem seus tempos, sessões e algoritmos salvos **exclusivamente no próprio navegador** (IndexedDB com fallback em `localStorage`). Nenhum dado pessoal é enviado para servidores externos e o progresso de um usuário nunca interfere no de outro.
+
+Para fazer backup ou levar seus dados para outro dispositivo, use os botões **Exportar** e **Importar** (`.json`) no cabeçalho.
+
+---
+
+## Rodando Localmente
+
+Requisitos: **Node.js 20+** e **npm**.
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Acesse [http://localhost:3000](http://localhost:3000) no navegador.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Build de Produção
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run build
+npm start
+```
 
-## Learn More
+---
 
-To learn more about Next.js, take a look at the following resources:
+## Créditos
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- Embaralhamentos WCA: [`cubing.js`](https://js.cubing.net/cubing/)
+- Catálogo base de algoritmos: [SpeedCubeDB](https://speedcubedb.com/)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Licença
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Distribuído sob a licença [MIT](./LICENSE).

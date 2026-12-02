@@ -54,10 +54,7 @@ export function useQiyiTimer({
   const watchdogRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const decoderRef = useRef<QiyiAudioDecoder>(new QiyiAudioDecoder());
   const polarityRef = useRef(polarityMode);
-  polarityRef.current = polarityMode;
-
   const statusRef = useRef<QiyiConnectionStatus>(status);
-  statusRef.current = status;
   const preferredStereoChannelRef = useRef<0 | 1>(0);
   const lastUiTickRef = useRef<number>(0);
   const lastPacketAtRef = useRef<number>(0);
@@ -67,9 +64,14 @@ export function useQiyiTimer({
   const recordedCurrentStopRef = useRef<boolean>(false);
 
   const onSolveFinishedRef = useRef(onSolveFinished);
-  onSolveFinishedRef.current = onSolveFinished;
   const onSolveStartedRef = useRef(onSolveStarted);
-  onSolveStartedRef.current = onSolveStarted;
+
+  useEffect(() => {
+    polarityRef.current = polarityMode;
+    statusRef.current = status;
+    onSolveFinishedRef.current = onSolveFinished;
+    onSolveStartedRef.current = onSolveStarted;
+  }, [polarityMode, status, onSolveFinished, onSolveStarted]);
 
   const refreshDevices = useCallback(async () => {
     if (
@@ -97,7 +99,7 @@ export function useQiyiTimer({
   }, []);
 
   useEffect(() => {
-    refreshDevices();
+    void Promise.resolve().then(() => refreshDevices());
   }, [refreshDevices]);
 
   const clearAudioResources = useCallback(() => {

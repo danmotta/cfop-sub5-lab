@@ -19,7 +19,9 @@ export function useMetronome(
   const beatCounterRef = useRef<number>(0);
   const timerIdRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const settingsRef = useRef(settings);
-  settingsRef.current = settings;
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
 
   const ensureAudioContext = useCallback(() => {
     if (typeof window === "undefined") return null;

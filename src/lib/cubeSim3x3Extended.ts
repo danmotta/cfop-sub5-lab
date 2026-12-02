@@ -138,7 +138,7 @@ export function isSolved3x3Faces(faces: Cube3x3Faces): boolean {
 export function isBottomCrossSolved(faces: Cube3x3Faces): boolean {
   // Check D face cross edges [1, 3, 5, 7] match D center [4],
   // and adjacent F[7]==F[4], L[7]==L[4], R[7]==R[4], B[7]==B[4]
-  const [_, R, F, D, L, B] = faces;
+  const [, R, F, D, L, B] = faces;
   return (
     D[1] === D[4] &&
     D[3] === D[4] &&

@@ -19,8 +19,12 @@ interface CsTimerImportModalProps {
   ) => void;
 }
 
-export function CsTimerImportModal({
-  open,
+export function CsTimerImportModal(props: CsTimerImportModalProps) {
+  if (!props.open) return null;
+  return <CsTimerImportModalContent {...props} />;
+}
+
+function CsTimerImportModalContent({
   activeSessionName,
   onClose,
   onImport,
@@ -36,23 +40,12 @@ export function CsTimerImportModal({
   );
 
   useEffect(() => {
-    if (!open) return;
-    setRawText("");
-    setParsed(null);
-    setSelectedKeys(new Set());
-    setImportMode("create_new");
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
+  }, [onClose]);
 
   const analyzeContent = (text: string) => {
     setRawText(text);

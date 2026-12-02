@@ -95,26 +95,28 @@ export function HistoryTab({
       (c) => c.status === "aprendendo" || c.status === "revisando"
     );
 
-    const sorted = [...activeLearning].sort((a, b) => {
-      // aprendendo before revisando
-      if (a.status !== b.status) {
-        return a.status === "aprendendo" ? -1 : 1;
-      }
-      // slower avgMs first, or unpracticed first
-      const aScore = a.drillStats.avgMs ?? 999999;
-      const bScore = b.drillStats.avgMs ?? 999999;
-      return bScore - aScore;
-    });
-
-    if (sorted.length > 0) return sorted.slice(0, 12);
-
-    // Fallback: slowest practiced cases or first unstarted PLLs/OLLs
-    const practiced = cases
-      .filter((c) => c.drillStats.attempts > 0)
-      .sort((a, b) => (b.drillStats.avgMs ?? 0) - (a.drillStats.avgMs ?? 0));
-    if (practiced.length > 0) return practiced.slice(0, 8);
-
-    return cases.filter((c) => c.stage === "PLL").slice(0, 6);
+    let result: CfopCase[];
+    if (activeLearning.length > 0) {
+      result = [...activeLearning]
+        .sort((a, b) => {
+          if (a.status !== b.status) {
+            return a.status === "aprendendo" ? -1 : 1;
+          }
+          const aScore = a.drillStats.avgMs ?? 999999;
+          const bScore = b.drillStats.avgMs ?? 999999;
+          return bScore - aScore;
+        })
+        .slice(0, 12);
+    } else {
+      const practiced = cases
+        .filter((c) => c.drillStats.attempts > 0)
+        .sort((a, b) => (b.drillStats.avgMs ?? 0) - (a.drillStats.avgMs ?? 0));
+      result =
+        practiced.length > 0
+          ? practiced.slice(0, 8)
+          : cases.filter((c) => c.stage === "PLL").slice(0, 6);
+    }
+    return result;
   }, [cases]);
 
   const hasActiveLearning = cases.some(

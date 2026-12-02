@@ -174,7 +174,7 @@ export function F2lIsometricDiagram({
       return null;
     }
     return null;
-  }, [pieceState?.arrowHint, slot]);
+  }, [pieceState, slot]);
 
   return (
     <svg

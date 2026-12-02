@@ -104,17 +104,22 @@ export const TimerSolveDetailModal = React.memo(function TimerSolveDetailModal({
     onUpdateNotesRef.current = onUpdateNotes;
   }, [onUpdateNotes]);
 
-  useEffect(() => {
+  const [prevSolveId, setPrevSolveId] = useState(solve.id);
+  if (solve.id !== prevSolveId) {
+    setPrevSolveId(solve.id);
     setConfirmDelete(false);
     setReconDraft(solve.reconstruction ?? "");
     setCommentDraft(solve.comment ?? "");
-    reconRef.current = solve.reconstruction ?? "";
-    commentRef.current = solve.comment ?? "";
-    dirtyRef.current = false;
     setSaveState("idle");
     setStepIndex(0);
     setPlaying(false);
-  }, [solve.id]);
+  }
+
+  useEffect(() => {
+    reconRef.current = solve.reconstruction ?? "";
+    commentRef.current = solve.comment ?? "";
+    dirtyRef.current = false;
+  }, [solve.id, solve.reconstruction, solve.comment]);
 
   // Debounced auto-save for reconstruction & notes
   useEffect(() => {
@@ -608,7 +613,7 @@ export const TimerSolveDetailModal = React.memo(function TimerSolveDetailModal({
               ) : (
                 <p className="mt-1.5 text-xs text-zinc-500">
                   Registre sua solução passo a passo estilo CubeDB.net (com{" "}
-                  <code className="font-mono text-zinc-400">// comentários</code>
+                  <code className="font-mono text-zinc-400">{"// comentários"}</code>
                   , STM, TPS e replay interativo) e salve anotações desta solve.
                 </p>
               )}
@@ -932,7 +937,7 @@ export const TimerSolveDetailModal = React.memo(function TimerSolveDetailModal({
                           })}
                           {line.comment && (
                             <span className="ml-1 font-mono text-[11px] text-emerald-400/90">
-                              // {line.comment}
+                              {"//"} {line.comment}
                             </span>
                           )}
                         </div>

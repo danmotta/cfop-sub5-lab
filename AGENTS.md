@@ -17,6 +17,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - **Metrônomo Compartilhado:** Manter uma única instância de `useMetronome` no topo (`CfopLabApp.tsx`) compartilhada entre `TimerTab` e `SessionTab`, evitando `AudioContext` duplicado e preservando o pulso ao trocar de aba.
 - **Code-Splitting & Performance:** Manter `TimerTab` estático na entrada inicial e carregar abas secundárias (`GrimoireTab`, `F2lTab`, `SessionTab`, `HistoryTab`), drawers, modais e sub-abas de `SessionTab` via `next/dynamic(..., { ssr: false })` (usando `.then((m) => m.NamedExport)`). Manter `MultiPuzzleDiagram` e cards de grade em `React.memo`.
 - **Motor 3×3 Único:** Toda simulação de fatias 3×3 deve reutilizar `turnNxNSlice` de `src/lib/puzzleSimulators.ts` (sem duplicar lógica de rotação em outros arquivos).
+- **TPS de Reconstruções:** Sempre calcular/exibir TPS via `calculateReconstructionTps` (e `isCubeRotationToken`) de `src/lib/reconstructionUtils.ts`, excluindo rotações de cubo (`x`, `y`, `z` e variações como `'`, `2`, `2'`) e preservando o tempo efetivo (`+2` soma 2s; `DNF` retorna `null` / `—`).
+- **Scrambles WCA (Random-State):** Modalidades WCA oficiais, Relays/Guildford e scrambles 3×3 completos em drills devem usar `generateWcaScrambleAsync` / `generate3x3WcaScrambleAsync` (`cubing/scramble` com lazy dynamic import no cliente + buffer de prefetch). Proteger chamadas em componentes React com contador de sequência (`reqSeqRef`) contra race conditions ao trocar de evento rapidamente, mantendo `generateWcaScramble` síncrono apenas para subsets customizados e fallback.
 
 ## Fluxo de Trabalho e Organização (Cubo)
 
@@ -25,4 +27,4 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - Reconstrução: `src/components/timer/TimerSolveDetailModal.tsx`, `src/lib/reconstructionUtils.ts`, `src/data/reconstructionsData.ts`, `src/hooks/store/useTimerSessionsSlice.ts`, `src/components/session/ReconStudio.tsx`.
   - Square-1 e simuladores: `src/lib/wcaScrambles.ts`, `src/lib/puzzleSimulators.ts`, `src/components/diagrams/Sq1Svg.tsx`.
 - **Verificação no código real:** Antes de afirmar que algo "já foi implementado", confirme lendo o código-fonte diretamente — nunca confie apenas em documentos ou resumos anexados.
-- **Critério de conclusão:** Ao finalizar alterações, rode `tsc --noEmit` e `npm.cmd run lint` (e `next build` quando alterar rotas/build) respeitando os limites de memória das regras globais.
+- **Critério de conclusão:** Ao finalizar alterações, rode `tsc --noEmit` e `.\node_modules\.bin\eslint.cmd <arquivos-alterados>` garantindo `0` novos erros/warnings (o `npm.cmd run lint` global contém erros pré-existentes em arquivos não tocados; em React 19, evite `setState` síncrono direto em `useEffect`, preferindo atualizar estado dentro de `.then(...)`), além de `next build` quando alterar rotas/build, respeitando os limites de memória das regras globais.

@@ -2,11 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { idbGet, idbSet } from "@/lib/offlineDb";
-import {
-  isSupabaseConfigured,
-  pullLabStateFromSupabase,
-  pushLabStateToSupabase,
-} from "@/lib/supabase";
 import type { LabBackupData } from "@/types/cfop";
 import {
   DEFAULT_METRONOME_SETTINGS,
@@ -62,10 +57,6 @@ export function useLabStore() {
   } = training;
 
   const [hydrated, setHydrated] = useState(false);
-  const [syncStatus, setSyncStatus] = useState<
-    "local" | "syncing" | "synced" | "error"
-  >(isSupabaseConfigured ? "syncing" : "local");
-  const syncTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const timerSaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const catalogSaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingTimerFlushRef = useRef<TimerPersistedState | null>(null);
@@ -189,59 +180,6 @@ export function useLabStore() {
 
     void hydrateOffline();
 
-    if (isSupabaseConfigured) {
-      pullLabStateFromSupabase().then(({ data, error }) => {
-        if (cancelled) return;
-        if (error) {
-          setSyncStatus("error");
-          return;
-        }
-        if (data) {
-          setCases(mergeWithSeedCases(data.cases, data.customCases));
-          setF2lCases(mergeWithSeedF2lCases(data.f2lCases));
-          if (data.activeF2lSlot && VALID_SLOTS.has(data.activeF2lSlot)) {
-            setActiveF2lSlotState(data.activeF2lSlot);
-          }
-          if (Array.isArray(data.timerSessions)) {
-            const loadedTimer = sanitizeTimerSessions(data.timerSessions);
-            setTimerSessions(loadedTimer);
-            if (
-              data.activeTimerSessionId &&
-              loadedTimer.some((s) => s.id === data.activeTimerSessionId)
-            ) {
-              setActiveTimerSessionIdState(data.activeTimerSessionId);
-            } else {
-              setActiveTimerSessionIdState(loadedTimer[0].id);
-            }
-          }
-          setSessions(Array.isArray(data.sessions) ? data.sessions : []);
-          if (data.scdbOverrides && typeof data.scdbOverrides === "object") {
-            setScdbOverrides(data.scdbOverrides);
-          }
-          if (data.trainingCurriculum) {
-            setTrainingCurriculum({
-              ...DEFAULT_TRAINING_CURRICULUM,
-              ...data.trainingCurriculum,
-              splits: {
-                ...DEFAULT_TRAINING_CURRICULUM.splits,
-                ...(data.trainingCurriculum.splits ?? {}),
-              },
-            });
-          }
-          if (data.twoSidedPllStats) {
-            setTwoSidedPllStats(data.twoSidedPllStats);
-          }
-          if (data.metronomeSettings) {
-            setMetronomeSettings({
-              ...DEFAULT_METRONOME_SETTINGS,
-              ...data.metronomeSettings,
-            });
-          }
-        }
-        setSyncStatus("synced");
-      });
-    }
-
     return () => {
       cancelled = true;
     };
@@ -358,46 +296,6 @@ export function useLabStore() {
     };
   }, []);
 
-  // Optional debounced Supabase cloud push
-  useEffect(() => {
-    if (!hydrated || !isSupabaseConfigured) return;
-    setSyncStatus("syncing");
-    if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current);
-    syncTimeoutRef.current = setTimeout(() => {
-      const customCases = cases.filter((c) => c.isCustomCase);
-      const payload: LabBackupData = {
-        version: 5,
-        exportedAt: new Date().toISOString(),
-        cases,
-        customCases,
-        f2lCases,
-        activeF2lSlot,
-        timerSessions,
-        activeTimerSessionId,
-        sessions,
-        scdbOverrides,
-        trainingCurriculum,
-        twoSidedPllStats,
-        metronomeSettings,
-      };
-      pushLabStateToSupabase(payload).then(({ ok }) => {
-        setSyncStatus(ok ? "synced" : "error");
-      });
-    }, 1200);
-  }, [
-    cases,
-    f2lCases,
-    activeF2lSlot,
-    timerSessions,
-    activeTimerSessionId,
-    sessions,
-    scdbOverrides,
-    trainingCurriculum,
-    twoSidedPllStats,
-    metronomeSettings,
-    hydrated,
-  ]);
-
   // Backup Export / Import (backwards compatible with v1/v2/v3/v4/v5)
   const exportBackup = useCallback(() => {
     const customCases = cases.filter((c) => c.isCustomCase);
@@ -423,7 +321,7 @@ export function useLabStore() {
     const a = document.createElement("a");
     const dateStamp = new Date().toISOString().slice(0, 10);
     a.href = url;
-    a.download = `cfop-sub5-lab-backup-${dateStamp}.json`;
+    a.download = `cubolab-backup-${dateStamp}.json`;
     a.click();
     URL.revokeObjectURL(url);
   }, [
@@ -532,8 +430,6 @@ export function useLabStore() {
     twoSidedPllStats,
     metronomeSettings,
     hydrated,
-    syncStatus,
-    isSupabaseConfigured,
     updateCase: catalog.updateCase,
     setCaseStatus: catalog.setCaseStatus,
     addCustomCase: catalog.addCustomCase,

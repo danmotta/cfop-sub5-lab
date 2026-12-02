@@ -56,27 +56,22 @@ export function F2lCaseDrawer({
 }: F2lCaseDrawerProps) {
   const titleId = useId();
 
-  const [algInput, setAlgInput] = useState("");
-  const [intuitiveNoteInput, setIntuitiveNoteInput] = useState("");
-  const [notesInput, setNotesInput] = useState("");
+  const [algInput, setAlgInput] = useState(() =>
+    f2lCase ? getActiveAlgForSlot(f2lCase, activeSlot) : ""
+  );
+  const [intuitiveNoteInput, setIntuitiveNoteInput] = useState(
+    f2lCase?.intuitiveNote ?? ""
+  );
+  const [notesInput, setNotesInput] = useState(f2lCase?.notes ?? "");
   const [copiedField, setCopiedField] = useState<"alg" | "setup" | null>(null);
 
   // Add personal variant state
   const [varLabel, setVarLabel] = useState("");
   const [varAlg, setVarAlg] = useState("");
-  const [varSlotScope, setVarSlotScope] = useState<F2lSlot | "AUTO">("AUTO");
+  const [varSlotScope, setVarSlotScope] = useState<F2lSlot | "AUTO">(
+    activeSlot === "FR" ? "AUTO" : activeSlot
+  );
   const [varError, setVarError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!f2lCase) return;
-    setAlgInput(getActiveAlgForSlot(f2lCase, activeSlot));
-    setIntuitiveNoteInput(f2lCase.intuitiveNote);
-    setNotesInput(f2lCase.notes);
-    setVarLabel("");
-    setVarAlg("");
-    setVarSlotScope(activeSlot === "FR" ? "AUTO" : activeSlot);
-    setVarError(null);
-  }, [f2lCase, activeSlot]);
 
   useEffect(() => {
     if (!f2lCase) return;

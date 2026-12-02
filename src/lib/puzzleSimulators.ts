@@ -316,14 +316,6 @@ export function simulateSkewbAlg(
 
   // Exact CW 120-degree Skewb corner turns (3 faces meet at each corner):
   // Corner sticks cycle a->b->c along the 3 adjacent faces + 3 center pieces + far-side triangle corners
-  const turnUFR = () => {
-    // UFR corner (U3, R1, F2): CW looking at UFR cycles U -> R -> F
-    cyc3(faces, [0, 0], [1, 0], [2, 0]);
-    cyc3(faces, [0, 3], [1, 1], [2, 2]);
-    cyc3(faces, [0, 2], [1, 4], [2, 1]);
-    cyc3(faces, [0, 4], [1, 2], [2, 3]);
-    cyc3(faces, [5, 1], [3, 2], [4, 2]);
-  };
   const turnUFL = () => {
     // UFL corner (U4, F1, L2): CW cycles U -> F -> L
     cyc3(faces, [0, 0], [2, 0], [4, 0]);
