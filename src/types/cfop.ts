@@ -65,6 +65,7 @@ export interface CfopCase {
   puzzle?: CustomPuzzleId;
   customPuzzleName?: string;
   autoDiagram?: boolean;
+  customVisual?: ScdbVisual;
 }
 
 export type DrillCategory =
@@ -301,6 +302,7 @@ export type ScdbVisual =
       kind: "pcube";
       display: string;
       alg: string;
+      faces?: string[][];
     }
   | {
       kind: "megaminx";
@@ -309,6 +311,7 @@ export type ScdbVisual =
     }
   | {
       kind: "skewb";
+      faces?: string[][];
     }
   | {
       kind: "badge";

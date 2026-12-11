@@ -7,9 +7,10 @@ export function renderPyraminxFromSetup(
   setupStr: string,
   code: string,
   size: number,
-  className: string
+  className: string,
+  customFaces?: string[][]
 ) {
-  const faces = simulatePyraminx(setupStr);
+  const faces = customFaces ?? simulatePyraminx(setupStr);
   // 3D Tetrahedron Top-Front view showing 3 faces simultaneously:
   // faces[0]=Front (Green), faces[1]=Left (Red), faces[2]=Right (Blue)
   const vU = { x: 60, y: 56 };

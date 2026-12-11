@@ -15,6 +15,8 @@ import {
   HIGH_CONTRAST_PALETTE,
   simulateMegaminx,
   simulateNxNCube,
+  simulatePyraminx,
+  simulateSkewbAlg,
   simulateSquare1,
 } from "./puzzleSimulators";
 
@@ -84,7 +86,7 @@ export const CUSTOM_PUZZLE_OPTIONS: CustomPuzzleOption[] = [
     label: "6×6×6",
     shortLabel: "6×6",
     inCatalog: false,
-    supportsAutoDiagram: false,
+    supportsAutoDiagram: true,
     notationHint:
       "Aceita notação 6×6 (R..B, wide até 5Rw / r..b, fatias 2R..5R, M E S, rotações x y z, ', 2).",
     algPlaceholder: "Ex: 3Rw U2 3Rw' U2 3Rw U2 3Rw'",
@@ -96,7 +98,7 @@ export const CUSTOM_PUZZLE_OPTIONS: CustomPuzzleOption[] = [
     label: "7×7×7",
     shortLabel: "7×7",
     inCatalog: false,
-    supportsAutoDiagram: false,
+    supportsAutoDiagram: true,
     notationHint:
       "Aceita notação 7×7 (R..B, wide até 6Rw / r..b, fatias 2R..6R, M E S, rotações x y z, ', 2).",
     algPlaceholder: "Ex: 3Rw U2 3Rw' U2 3Rw U2 3Rw'",
@@ -511,7 +513,9 @@ export function buildCustomPuzzleVisual(
     puzzle === "2x2" ||
     puzzle === "3x3" ||
     puzzle === "4x4" ||
-    puzzle === "5x5"
+    puzzle === "5x5" ||
+    puzzle === "6x6" ||
+    puzzle === "7x7"
   ) {
     const rank = Number(puzzle[0]);
     const faces = simulateNxNCube(rank, setup, "cfop_yellow_top");
@@ -529,14 +533,22 @@ export function buildCustomPuzzleVisual(
 
   if (puzzle === "Pyraminx") {
     return {
-      visual: { kind: "pcube", display: "3d", alg: setup },
+      visual: {
+        kind: "pcube",
+        display: "3d",
+        alg: setup,
+        faces: simulatePyraminx(setup),
+      },
       setup,
     };
   }
 
   if (puzzle === "Skewb") {
     return {
-      visual: { kind: "skewb" },
+      visual: {
+        kind: "skewb",
+        faces: simulateSkewbAlg(setup, true),
+      },
       setup,
     };
   }
@@ -608,6 +620,120 @@ export function buildCustomPuzzleVisual(
 }
 
 /**
+ * Creates a clean solved-state ScdbVisual ready for interactive sticker painting.
+ */
+export function createDefaultEditableVisual(
+  puzzle: CustomPuzzleId,
+  masked = false
+): ScdbVisual {
+  if (
+    puzzle === "2x2" ||
+    puzzle === "3x3" ||
+    puzzle === "4x4" ||
+    puzzle === "5x5" ||
+    puzzle === "6x6" ||
+    puzzle === "7x7"
+  ) {
+    const rank = Number(puzzle[0]);
+    if (masked) {
+      return {
+        kind: "jcube",
+        rank,
+        us: "l".repeat(rank * rank),
+        ub: "l".repeat(rank),
+        uf: "l".repeat(rank),
+        ul: "l".repeat(rank),
+        ur: "l".repeat(rank),
+      };
+    }
+    return {
+      kind: "jcube",
+      rank,
+      us: "y".repeat(rank * rank),
+      ub: "b".repeat(rank),
+      uf: "g".repeat(rank),
+      ul: "r".repeat(rank),
+      ur: "o".repeat(rank),
+    };
+  }
+
+  if (puzzle === "SQ1") {
+    if (masked) {
+      return {
+        kind: "sqcube",
+        display: "2d",
+        tr: "CECECECE",
+        br: "cececece",
+        t: "llllllllllll",
+        b: "llllllllllll",
+      };
+    }
+    return {
+      kind: "sqcube",
+      display: "2d",
+      tr: "CECECECE",
+      br: "cececece",
+      t: "brrrgggooobb",
+      b: "grrrbbbooogg",
+    };
+  }
+
+  if (puzzle === "Megaminx") {
+    if (masked) {
+      return {
+        kind: "megaminx",
+        top: "y" + "l".repeat(10),
+        sides: "l".repeat(15),
+      };
+    }
+    return {
+      kind: "megaminx",
+      top: "y".repeat(11),
+      sides: "cccrrrgggpppsss",
+    };
+  }
+
+  if (puzzle === "Pyraminx") {
+    const gray = "#475569";
+    if (masked) {
+      return {
+        kind: "pcube",
+        display: "3d",
+        alg: "",
+        faces: [
+          Array(9).fill(gray),
+          Array(9).fill(gray),
+          Array(9).fill(gray),
+          Array(9).fill(gray),
+        ],
+      };
+    }
+    return {
+      kind: "pcube",
+      display: "3d",
+      alg: "",
+      faces: simulatePyraminx(""),
+    };
+  }
+
+  if (puzzle === "Skewb") {
+    const gray = "#475569";
+    if (masked) {
+      return {
+        kind: "skewb",
+        faces: Array.from({ length: 6 }, () => Array(5).fill(gray)),
+      };
+    }
+    return {
+      kind: "skewb",
+      faces: simulateSkewbAlg("", true),
+    };
+  }
+
+  return { kind: "badge" };
+}
+
+/**
  * Adapts a custom CfopCase to ScdbCase so it can be practiced in SessionTab's
  * "Treinar este conjunto" (scdb_set_drill) flow seamlessly.
  */
@@ -615,8 +741,16 @@ export function customCaseToScdbCase(c: CfopCase): ScdbCase {
   const puzzle = resolveCasePuzzle(c);
   const modelLabel = getPuzzleDisplayName(puzzle, c.customPuzzleName);
   const { visual, setup } = c.hideDiagram
-    ? { visual: { kind: "badge" as const }, setup: invertPuzzleAlgorithm(puzzle, c.selectedAlg) }
-    : buildCustomPuzzleVisual(puzzle, c.selectedAlg);
+    ? {
+        visual: { kind: "badge" as const },
+        setup: invertPuzzleAlgorithm(puzzle, c.selectedAlg),
+      }
+    : c.customVisual
+      ? {
+          visual: c.customVisual,
+          setup: invertPuzzleAlgorithm(puzzle, c.selectedAlg),
+        }
+      : buildCustomPuzzleVisual(puzzle, c.selectedAlg);
 
   return {
     id: c.id,

@@ -12,6 +12,7 @@ import type {
   F2lVariant,
   MetronomeSettings,
   ScdbCaseOverride,
+  ScdbVisual,
   SideBars,
   TimerSession,
   TimerSolve,
@@ -96,6 +97,7 @@ export interface NewCustomCaseInput {
   sideBars: SideBars;
   hideDiagram: boolean;
   autoDiagram?: boolean;
+  customVisual?: ScdbVisual;
 }
 
 export const SEED_IDS = new Set(INITIAL_CFOP_CASES.map((c) => c.id));

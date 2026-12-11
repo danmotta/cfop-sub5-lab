@@ -7,9 +7,10 @@ export function renderSkewbFromAlg(
   setupStr: string,
   code: string,
   size: number,
-  className: string
+  className: string,
+  customFaces?: string[][]
 ) {
-  const faces = simulateSkewbAlg(setupStr, true);
+  const faces = customFaces ?? simulateSkewbAlg(setupStr, true);
   // 3D Isometric projection showing U (top), F (front-left), and R (front-right)
   const originX = 60;
   const originY = 58;
