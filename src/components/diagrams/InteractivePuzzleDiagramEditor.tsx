@@ -206,9 +206,24 @@ export function InteractivePuzzleDiagramEditor({
     }
 
     // 2. Square-1 — exact square radial geometry from Sq1Svg (never round!)
+    // Note: SpeedCubeDB schema uses `t`/`b` for layer SHAPE (e.g. "CECECECE")
+    // and `tr`/`br` for outer RING COLORS (12 chars).
     if (visual.kind === "sqcube") {
-      const togglePieceFace = (layer: "tr" | "br", pieceIdx: number) => {
-        const str = visual[layer];
+      // Auto-heal any earlier custom case saved with swapped t/tr fields
+      const isSwapped =
+        /^[CEce]+$/.test(visual.tr) && !/^[CEce]+$/.test(visual.t);
+      const normVisual = isSwapped
+        ? {
+            ...visual,
+            t: visual.tr,
+            b: visual.br,
+            tr: visual.t,
+            br: visual.b,
+          }
+        : visual;
+
+      const togglePieceFace = (layer: "t" | "b", pieceIdx: number) => {
+        const str = normVisual[layer];
         const ch = str[pieceIdx];
         if (!ch) return;
         const isCorner = ch === "C" || ch === "c";
@@ -222,29 +237,29 @@ export function InteractivePuzzleDiagramEditor({
           nextCh = ch === ch.toUpperCase() ? ch.toLowerCase() : ch.toUpperCase();
         }
         onChange({
-          ...visual,
+          ...normVisual,
           [layer]: replaceCharAt(str, pieceIdx, nextCh),
         });
       };
 
-      const paintSide = (layer: "t" | "b", colorIdx: number) => {
+      const paintSide = (layer: "tr" | "br", colorIdx: number) => {
         onChange({
-          ...visual,
-          [layer]: replaceCharAt(visual[layer], colorIdx, activeBrush.ch),
+          ...normVisual,
+          [layer]: replaceCharAt(normVisual[layer], colorIdx, activeBrush.ch),
         });
       };
 
       const drawSq1Layer = (
-        shapeKey: "tr" | "br",
-        colorKey: "t" | "b",
+        shapeKey: "t" | "b",
+        colorKey: "tr" | "br",
         cx: number,
         cy: number,
         halfSide: number,
         stripThick: number,
         prefix: string
       ) => {
-        const shapeStr = visual[shapeKey];
-        const ringColors = visual[colorKey];
+        const shapeStr = normVisual[shapeKey];
+        const ringColors = normVisual[colorKey];
         const pieces: {
           isCorner: boolean;
           isTopColor: boolean;
@@ -422,8 +437,8 @@ export function InteractivePuzzleDiagramEditor({
           >
             BOT
           </text>
-          {drawSq1Layer("tr", "t", 33, 62, 16, 4.5, "esqt")}
-          {drawSq1Layer("br", "b", 87, 62, 16, 4.5, "esqb")}
+          {drawSq1Layer("t", "tr", 33, 62, 16, 4.5, "esqt")}
+          {drawSq1Layer("b", "br", 87, 62, 16, 4.5, "esqb")}
         </svg>
       );
     }

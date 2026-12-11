@@ -129,6 +129,13 @@ export function renderSqcube(
     return els;
   };
 
+  const isSwapped =
+    /^[CEce]+$/.test(visual.tr) && !/^[CEce]+$/.test(visual.t);
+  const topShape = isSwapped ? visual.tr : visual.t;
+  const botShape = isSwapped ? visual.br : visual.b;
+  const topRing = isSwapped ? visual.t : visual.tr;
+  const botRing = isSwapped ? visual.b : visual.br;
+
   return (
     <svg
       width={size}
@@ -148,8 +155,8 @@ export function renderSqcube(
         stroke="#27272a"
         strokeWidth="1.5"
       />
-      {drawLayer(visual.t, visual.tr, 35, 65, 15, 4.2, "sq-t")}
-      {drawLayer(visual.b, visual.br, 85, 65, 15, 4.2, "sq-b")}
+      {drawLayer(topShape, topRing, 35, 65, 15, 4.2, "sq-t")}
+      {drawLayer(botShape, botRing, 85, 65, 15, 4.2, "sq-b")}
       <text x="35" y="24" textAnchor="middle" fill="#cbd5e1" fontSize="8.5" fontWeight="700">
         TOP
       </text>

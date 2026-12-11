@@ -574,10 +574,10 @@ export function buildCustomPuzzleVisual(
       visual: {
         kind: "sqcube",
         display: "2d",
-        tr: topRing.shape,
-        br: botRing.shape,
-        t: topRing.colors,
-        b: botRing.colors,
+        t: topRing.shape,
+        b: botRing.shape,
+        tr: topRing.colors,
+        br: botRing.colors,
       },
       setup,
     };
@@ -662,19 +662,19 @@ export function createDefaultEditableVisual(
       return {
         kind: "sqcube",
         display: "2d",
-        tr: "CECECECE",
-        br: "cececece",
-        t: "llllllllllll",
-        b: "llllllllllll",
+        t: "CECECECE",
+        b: "cececece",
+        tr: "llllllllllll",
+        br: "llllllllllll",
       };
     }
     return {
       kind: "sqcube",
       display: "2d",
-      tr: "CECECECE",
-      br: "cececece",
-      t: "brrrgggooobb",
-      b: "grrrbbbooogg",
+      t: "CECECECE",
+      b: "cececece",
+      tr: "brrrgggooobb",
+      br: "grrrbbbooogg",
     };
   }
 
