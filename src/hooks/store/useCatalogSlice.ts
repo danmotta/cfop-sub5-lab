@@ -41,6 +41,7 @@ export function useCatalogSlice() {
           | "puzzle"
           | "customPuzzleName"
           | "autoDiagram"
+          | "customVisual"
         >
       >
     ) => {
@@ -86,6 +87,7 @@ export function useCatalogSlice() {
           ? input.customPuzzleName.trim()
           : undefined,
       autoDiagram: input.autoDiagram,
+      customVisual: input.customVisual,
     };
     setCases((prev) => [...prev, newCase]);
     return newCase;

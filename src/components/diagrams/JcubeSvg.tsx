@@ -12,12 +12,12 @@ export function renderJcube(
   markerId: string,
   pllArrows?: [number, number][]
 ) {
-  const rank = Math.max(2, Math.min(5, visual.rank || 3));
+  const rank = Math.max(2, Math.min(7, visual.rank || 3));
   const boxSize = 120;
   const sideThick = 6.5;
   const pad = 16;
   const gridSpan = boxSize - pad * 2; // 88
-  const gap = rank >= 4 ? 2 : 3;
+  const gap = rank >= 6 ? 1.2 : rank >= 4 ? 2 : 3;
   const cellSize = (gridSpan - gap * (rank - 1)) / rank;
 
   const ubTop = visual.ub.slice(0, rank);

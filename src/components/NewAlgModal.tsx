@@ -6,7 +6,7 @@ import {
   Box,
   Check,
   Copy,
-  Grid3X3,
+  Paintbrush,
   Plus,
   RotateCcw,
   Sparkles,
@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import { createEmptySideBars, createEmptyTopGrid } from "@/lib/cubeUtils";
 import {
+  buildCustomPuzzleVisual,
+  createDefaultEditableVisual,
   CUSTOM_PUZZLE_BY_ID,
   CUSTOM_PUZZLE_OPTIONS,
   getStagePresetsForPuzzle,
@@ -25,10 +27,11 @@ import type {
   CaseStage,
   CaseStatus,
   CustomPuzzleId,
-  SideBars,
+  ScdbVisual,
 } from "@/types/cfop";
 import type { NewCustomCaseInput } from "@/hooks/useLabStore";
 import { CaseDiagram } from "./CaseDiagram";
+import { InteractivePuzzleDiagramEditor } from "./diagrams/InteractivePuzzleDiagramEditor";
 import { StatusPills } from "./StatusPill";
 
 interface NewAlgModalProps {
@@ -38,7 +41,7 @@ interface NewAlgModalProps {
   onCreate: (input: NewCustomCaseInput) => void;
 }
 
-type DiagramMode = "auto" | "manual3x3" | "none";
+type DiagramMode = "draw" | "auto" | "none";
 
 export function NewAlgModal(props: NewAlgModalProps) {
   if (!props.open) return null;
@@ -68,14 +71,12 @@ function NewAlgModalContent({
   const [notes, setNotes] = useState("");
   const [status, setStatus] = useState<CaseStatus>("aprendendo");
 
-  const [diagramMode, setDiagramMode] = useState<DiagramMode>(() => {
-    if (resolvedInitialPuzzle === "3x3") return "manual3x3";
-    return CUSTOM_PUZZLE_BY_ID[resolvedInitialPuzzle].supportsAutoDiagram
-      ? "auto"
-      : "none";
-  });
-  const [topGrid, setTopGrid] = useState<boolean[]>(createEmptyTopGrid);
-  const [sideBars, setSideBars] = useState<SideBars>(createEmptySideBars);
+  const [diagramMode, setDiagramMode] = useState<DiagramMode>(() =>
+    resolvedInitialPuzzle === "OTHER" ? "none" : "draw"
+  );
+  const [editableVisual, setEditableVisual] = useState<ScdbVisual>(() =>
+    createDefaultEditableVisual(resolvedInitialPuzzle)
+  );
   const [copiedSetup, setCopiedSetup] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -105,12 +106,12 @@ function NewAlgModalContent({
     setStage(nextPresets[0]?.id ?? "CUSTOM");
     setCustomStageName("");
     setSubmitError(null);
-    if (nextPuzzle === "3x3") {
-      setDiagramMode((prev) => (prev === "none" ? "none" : "manual3x3"));
-    } else if (CUSTOM_PUZZLE_BY_ID[nextPuzzle].supportsAutoDiagram) {
-      setDiagramMode("auto");
-    } else {
+    if (nextPuzzle === "OTHER") {
       setDiagramMode("none");
+      setEditableVisual({ kind: "badge" });
+    } else {
+      setEditableVisual(createDefaultEditableVisual(nextPuzzle));
+      setDiagramMode((prev) => (prev === "none" ? "draw" : prev));
     }
   };
 
@@ -120,38 +121,11 @@ function NewAlgModalContent({
       ? invertPuzzleAlgorithm(puzzle, selectedAlg)
       : "";
 
-  const effectiveHideDiagram =
-    diagramMode === "none" ||
-    (puzzle !== "3x3" && !puzzleMeta.supportsAutoDiagram);
-  const effectiveAutoDiagram =
-    !effectiveHideDiagram &&
-    (diagramMode === "auto" || (puzzle !== "3x3" && puzzleMeta.supportsAutoDiagram));
-
-  const toggleTopCell = (idx: number) => {
-    setTopGrid((prev) => prev.map((v, i) => (i === idx ? !v : v)));
-  };
-
-  const toggleSideBar = (side: keyof SideBars, idx: 0 | 1 | 2) => {
-    setSideBars((prev) => {
-      const nextSide: [boolean, boolean, boolean] = [...prev[side]] as [
-        boolean,
-        boolean,
-        boolean,
-      ];
-      nextSide[idx] = !nextSide[idx];
-      return { ...prev, [side]: nextSide };
-    });
-  };
-
-  const applyPreset = (preset: "clear" | "cross" | "all") => {
-    if (preset === "clear") {
-      setTopGrid(createEmptyTopGrid());
-      setSideBars(createEmptySideBars());
-    } else if (preset === "cross") {
-      setTopGrid([false, true, false, true, true, true, false, true, false]);
-    } else {
-      setTopGrid(Array(9).fill(true));
-      setSideBars(createEmptySideBars());
+  const handleFillEditableFromAlg = () => {
+    if (!notation.valid || puzzle === "OTHER") return;
+    const built = buildCustomPuzzleVisual(puzzle, selectedAlg);
+    if (built.visual.kind !== "badge") {
+      setEditableVisual(built.visual);
     }
   };
 
@@ -169,7 +143,9 @@ function NewAlgModalContent({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (puzzle === "OTHER" && !customPuzzleName.trim()) {
-      setSubmitError("Informe o nome do cubo/puzzle personalizado (ex: FTO, Clock).");
+      setSubmitError(
+        "Informe o nome do cubo/puzzle personalizado (ex: FTO, Clock)."
+      );
       return;
     }
     if (!code.trim()) {
@@ -199,6 +175,13 @@ function NewAlgModalContent({
         ? customStageName.trim() || "Personalizado"
         : stagePresets.find((s) => s.id === stage)?.label || stage);
 
+    const hideDiagram = puzzle === "OTHER" || diagramMode === "none";
+    const autoDiagram = !hideDiagram && diagramMode === "auto";
+    const customVisual =
+      !hideDiagram && diagramMode === "draw" && editableVisual.kind !== "badge"
+        ? editableVisual
+        : undefined;
+
     onCreate({
       code: code.trim(),
       puzzle,
@@ -209,10 +192,11 @@ function NewAlgModalContent({
       selectedAlg: selectedAlg.trim(),
       notes: notes.trim(),
       status,
-      topGrid,
-      sideBars,
-      hideDiagram: effectiveHideDiagram,
-      autoDiagram: effectiveAutoDiagram,
+      topGrid: createEmptyTopGrid(),
+      sideBars: createEmptySideBars(),
+      hideDiagram,
+      autoDiagram,
+      customVisual,
     });
     onClose();
   };
@@ -236,7 +220,7 @@ function NewAlgModalContent({
         aria-modal="true"
         aria-labelledby={titleId}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-[#0d0d10] shadow-2xl"
+        className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-[#0d0d10] shadow-2xl"
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-zinc-800/90 px-6 py-4">
@@ -463,26 +447,26 @@ function NewAlgModalContent({
             </p>
           </div>
 
-          {/* 6. Visual Diagram Builder / Auto Preview */}
+          {/* 6. Interactive Clickable Multi-Puzzle Diagram Editor */}
           <div className="rounded-xl border border-zinc-800/90 bg-zinc-900/40 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-zinc-300">
-                Diagrama Visual
+                Diagrama Visual ({puzzleMeta.shortLabel})
               </span>
 
-              {puzzle === "3x3" ? (
+              {puzzle !== "OTHER" ? (
                 <div className="inline-flex flex-wrap rounded-lg border border-zinc-800 bg-zinc-950 p-0.5">
                   <button
                     type="button"
-                    onClick={() => setDiagramMode("manual3x3")}
+                    onClick={() => setDiagramMode("draw")}
                     className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
-                      diagramMode === "manual3x3"
+                      diagramMode === "draw"
                         ? "bg-amber-400 text-zinc-950"
                         : "text-zinc-400 hover:text-zinc-200"
                     }`}
                   >
-                    <Grid3X3 className="h-3 w-3" />
-                    Desenhar 3×3
+                    <Paintbrush className="h-3 w-3" />
+                    Desenhar (Clicável)
                   </button>
                   <button
                     type="button"
@@ -494,34 +478,7 @@ function NewAlgModalContent({
                     }`}
                   >
                     <Sparkles className="h-3 w-3" />
-                    Automático
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDiagramMode("none")}
-                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
-                      diagramMode === "none"
-                        ? "bg-amber-400 text-zinc-950"
-                        : "text-zinc-400 hover:text-zinc-200"
-                    }`}
-                  >
-                    <Type className="h-3 w-3" />
-                    Sem diagrama
-                  </button>
-                </div>
-              ) : puzzleMeta.supportsAutoDiagram ? (
-                <div className="inline-flex rounded-lg border border-zinc-800 bg-zinc-950 p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setDiagramMode("auto")}
-                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
-                      diagramMode === "auto"
-                        ? "bg-amber-400 text-zinc-950"
-                        : "text-zinc-400 hover:text-zinc-200"
-                    }`}
-                  >
-                    <Sparkles className="h-3 w-3" />
-                    Automático ({puzzleMeta.shortLabel})
+                    Automático (Alg)
                   </button>
                   <button
                     type="button"
@@ -538,170 +495,22 @@ function NewAlgModalContent({
                 </div>
               ) : (
                 <span className="rounded-md border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-[11px] font-medium text-zinc-400">
-                  Selo visual ({puzzleMeta.shortLabel})
+                  Selo visual ({customPuzzleName.trim() || "Outro"})
                 </span>
               )}
             </div>
 
-            {puzzle === "3x3" && diagramMode === "manual3x3" ? (
-              <div className="mt-4 flex flex-col items-center gap-5 sm:flex-row sm:items-start">
-                {/* Interactive 3x3 + 4 Side Bars Grid */}
-                <div className="flex flex-col items-center gap-1.5">
-                  {/* Top Bar */}
-                  <div className="flex gap-1.5">
-                    {[0, 1, 2].map((i) => {
-                      const idx = i as 0 | 1 | 2;
-                      const lit = sideBars.top[idx];
-                      return (
-                        <button
-                          key={`top-${i}`}
-                          type="button"
-                          aria-label={`Barra superior ${i + 1}`}
-                          aria-pressed={lit}
-                          onClick={() => toggleSideBar("top", idx)}
-                          className={`h-3 w-9 cursor-pointer rounded-sm border transition ${
-                            lit
-                              ? "border-amber-300 bg-[#FACC15]"
-                              : "border-zinc-700 bg-[#27272A] hover:border-zinc-500"
-                          }`}
-                        />
-                      );
-                    })}
-                  </div>
-
-                  {/* Middle: Left Bar + 3x3 Grid + Right Bar */}
-                  <div className="flex items-center gap-1.5">
-                    <div className="flex flex-col gap-1.5">
-                      {[0, 1, 2].map((i) => {
-                        const idx = i as 0 | 1 | 2;
-                        const lit = sideBars.left[idx];
-                        return (
-                          <button
-                            key={`left-${i}`}
-                            type="button"
-                            aria-label={`Barra esquerda ${i + 1}`}
-                            aria-pressed={lit}
-                            onClick={() => toggleSideBar("left", idx)}
-                            className={`h-9 w-3 cursor-pointer rounded-sm border transition ${
-                              lit
-                                ? "border-amber-300 bg-[#FACC15]"
-                                : "border-zinc-700 bg-[#27272A] hover:border-zinc-500"
-                            }`}
-                          />
-                        );
-                      })}
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {topGrid.map((lit, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          aria-label={`Célula topo ${idx + 1}`}
-                          aria-pressed={lit}
-                          onClick={() => toggleTopCell(idx)}
-                          className={`h-9 w-9 cursor-pointer rounded-md border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                            lit
-                              ? "border-yellow-500 bg-[#FACC15]"
-                              : "border-zinc-700 bg-[#27272A] hover:border-zinc-500"
-                          }`}
-                        />
-                      ))}
-                    </div>
-
-                    <div className="flex flex-col gap-1.5">
-                      {[0, 1, 2].map((i) => {
-                        const idx = i as 0 | 1 | 2;
-                        const lit = sideBars.right[idx];
-                        return (
-                          <button
-                            key={`right-${i}`}
-                            type="button"
-                            aria-label={`Barra direita ${i + 1}`}
-                            aria-pressed={lit}
-                            onClick={() => toggleSideBar("right", idx)}
-                            className={`h-9 w-3 cursor-pointer rounded-sm border transition ${
-                              lit
-                                ? "border-amber-300 bg-[#FACC15]"
-                                : "border-zinc-700 bg-[#27272A] hover:border-zinc-500"
-                            }`}
-                          />
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Bottom Bar */}
-                  <div className="flex gap-1.5">
-                    {[0, 1, 2].map((i) => {
-                      const idx = i as 0 | 1 | 2;
-                      const lit = sideBars.bottom[idx];
-                      return (
-                        <button
-                          key={`bot-${i}`}
-                          type="button"
-                          aria-label={`Barra inferior ${i + 1}`}
-                          aria-pressed={lit}
-                          onClick={() => toggleSideBar("bottom", idx)}
-                          className={`h-3 w-9 cursor-pointer rounded-sm border transition ${
-                            lit
-                              ? "border-amber-300 bg-[#FACC15]"
-                              : "border-zinc-700 bg-[#27272A] hover:border-zinc-500"
-                          }`}
-                        />
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Live Preview + Quick Presets */}
-                <div className="flex flex-1 flex-col items-start gap-3">
-                  <div className="flex items-center gap-3">
-                    <CaseDiagram
-                      cfopCase={{
-                        puzzle: "3x3",
-                        stage,
-                        code: code || stage,
-                        topGrid,
-                        sideBars,
-                        pllArrows: [],
-                        hideDiagram: false,
-                        autoDiagram: false,
-                      }}
-                      size={74}
-                    />
-                    <div className="text-xs text-zinc-400">
-                      Clique nos quadrados ou barras laterais para alternar entre
-                      amarelo e cinza.
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => applyPreset("clear")}
-                      className="cursor-pointer rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-[11px] font-medium text-zinc-300 hover:border-zinc-700"
-                    >
-                      Limpar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => applyPreset("cross")}
-                      className="cursor-pointer rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-[11px] font-medium text-zinc-300 hover:border-zinc-700"
-                    >
-                      Cruz (COLL/ZBLL)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => applyPreset("all")}
-                      className="cursor-pointer rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-[11px] font-medium text-zinc-300 hover:border-zinc-700"
-                    >
-                      Tudo Amarelo
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ) : effectiveAutoDiagram ? (
-              <div className="mt-3 flex items-center gap-4 rounded-lg border border-zinc-800/80 bg-zinc-950/70 p-3">
+            {puzzle !== "OTHER" && diagramMode === "draw" ? (
+              <InteractivePuzzleDiagramEditor
+                puzzle={puzzle}
+                visual={editableVisual}
+                onChange={setEditableVisual}
+                onFillFromAlg={handleFillEditableFromAlg}
+                canFillFromAlg={notation.valid}
+                size={184}
+              />
+            ) : puzzle !== "OTHER" && diagramMode === "auto" ? (
+              <div className="flex items-center gap-4 rounded-lg border border-zinc-800/80 bg-zinc-950/70 p-3">
                 <CaseDiagram
                   cfopCase={{
                     puzzle,
@@ -712,31 +521,40 @@ function NewAlgModalContent({
                         : stage,
                     code: code || stage,
                     selectedAlg: notation.valid ? selectedAlg : "",
-                    topGrid,
-                    sideBars,
+                    topGrid: createEmptyTopGrid(),
+                    sideBars: createEmptySideBars(),
                     pllArrows: [],
                     hideDiagram: false,
                     autoDiagram: true,
                   }}
-                  size={78}
+                  size={104}
                 />
                 <div className="text-xs text-zinc-400">
                   {notation.valid ? (
                     <>
-                      Preview gerado automaticamente simulando o setup inverso no{" "}
-                      <strong className="text-zinc-200">{puzzleMeta.label}</strong>.
+                      Preview atualizado automaticamente pelo setup inverso no{" "}
+                      <strong className="text-zinc-200">
+                        {puzzleMeta.label}
+                      </strong>
+                      .
                     </>
                   ) : (
                     <>
                       Digite um algoritmo válido de{" "}
-                      <strong className="text-zinc-200">{puzzleMeta.label}</strong>{" "}
-                      acima para gerar o diagrama automaticamente.
+                      <strong className="text-zinc-200">
+                        {puzzleMeta.label}
+                      </strong>{" "}
+                      acima para gerar o diagrama automaticamente, ou troque para{" "}
+                      <strong className="text-amber-300">
+                        Desenhar (Clicável)
+                      </strong>
+                      .
                     </>
                   )}
                 </div>
               </div>
             ) : (
-              <div className="mt-3 flex items-center gap-3 rounded-lg border border-zinc-800/80 bg-zinc-950/70 p-3">
+              <div className="flex items-center gap-3 rounded-lg border border-zinc-800/80 bg-zinc-950/70 p-3">
                 <CaseDiagram
                   cfopCase={{
                     puzzle,
@@ -746,12 +564,12 @@ function NewAlgModalContent({
                         ? customStageName.trim()
                         : stage,
                     code: code || stage,
-                    topGrid,
-                    sideBars,
+                    topGrid: createEmptyTopGrid(),
+                    sideBars: createEmptySideBars(),
                     pllArrows: [],
                     hideDiagram: true,
                   }}
-                  size={64}
+                  size={74}
                 />
                 <p className="text-xs text-zinc-400">
                   Exibe um selo limpo com o cubo{" "}
@@ -760,8 +578,7 @@ function NewAlgModalContent({
                       ? customPuzzleName.trim()
                       : puzzleMeta.label}
                   </strong>{" "}
-                  e o código do caso — ideal para triggers, big cubes ou puzzles
-                  personalizados.
+                  e o código do caso.
                 </p>
               </div>
             )}

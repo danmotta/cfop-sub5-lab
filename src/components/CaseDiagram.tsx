@@ -15,7 +15,16 @@ interface CaseDiagramProps {
     CfopCase,
     "stage" | "topGrid" | "sideBars" | "pllArrows" | "code" | "hideDiagram"
   > &
-    Partial<Pick<CfopCase, "puzzle" | "customPuzzleName" | "selectedAlg" | "autoDiagram">>;
+    Partial<
+      Pick<
+        CfopCase,
+        | "puzzle"
+        | "customPuzzleName"
+        | "selectedAlg"
+        | "autoDiagram"
+        | "customVisual"
+      >
+    >;
   size?: number;
   className?: string;
 }
@@ -44,8 +53,13 @@ export function CaseDiagram({
   const puzzleMeta = CUSTOM_PUZZLE_BY_ID[puzzle];
   const puzzleShort = getPuzzleShortLabel(puzzle, cfopCase.customPuzzleName);
 
+  const hasCustomVisual =
+    !cfopCase.hideDiagram &&
+    Boolean(cfopCase.customVisual && cfopCase.customVisual.kind !== "badge");
+
   const useMultiPuzzleAuto =
     !cfopCase.hideDiagram &&
+    !hasCustomVisual &&
     (puzzle !== "3x3" || Boolean(cfopCase.autoDiagram));
 
   const autoVisualData = useMemo(() => {
@@ -54,6 +68,20 @@ export function CaseDiagram({
     if (!alg) return null;
     return buildCustomPuzzleVisual(puzzle, alg);
   }, [useMultiPuzzleAuto, puzzleMeta.supportsAutoDiagram, puzzle, cfopCase.selectedAlg]);
+
+  if (hasCustomVisual && cfopCase.customVisual) {
+    return (
+      <MultiPuzzleDiagram
+        visual={cfopCase.customVisual}
+        code={cfopCase.code}
+        model={puzzleShort}
+        setId={cfopCase.stage}
+        standardAlg={cfopCase.selectedAlg}
+        size={size}
+        className={className}
+      />
+    );
+  }
 
   if (useMultiPuzzleAuto) {
     if (autoVisualData && autoVisualData.visual.kind !== "badge") {

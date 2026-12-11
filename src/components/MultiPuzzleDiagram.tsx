@@ -48,11 +48,17 @@ export const MultiPuzzleDiagram = React.memo(function MultiPuzzleDiagram({
   }
   if (visual.kind === "pcube") {
     const setupAlg = visual.alg || setup || invertSimpleMoves(standardAlg || "");
-    return renderPyraminxFromSetup(setupAlg, code, size, className);
+    return renderPyraminxFromSetup(
+      setupAlg,
+      code,
+      size,
+      className,
+      visual.faces
+    );
   }
   if (visual.kind === "skewb") {
     const setupAlg = setup || invertSimpleMoves(standardAlg || "");
-    return renderSkewbFromAlg(setupAlg, code, size, className);
+    return renderSkewbFromAlg(setupAlg, code, size, className, visual.faces);
   }
 
   const shortCode = code.length > 10 ? `${code.slice(0, 9)}…` : code;
