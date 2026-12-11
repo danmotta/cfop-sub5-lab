@@ -38,6 +38,9 @@ export function useCatalogSlice() {
           | "topGrid"
           | "sideBars"
           | "hideDiagram"
+          | "puzzle"
+          | "customPuzzleName"
+          | "autoDiagram"
         >
       >
     ) => {
@@ -77,6 +80,12 @@ export function useCatalogSlice() {
       drillStats: { attempts: 0, bestMs: null, avgMs: null },
       isCustomCase: true,
       hideDiagram: input.hideDiagram,
+      puzzle: input.puzzle ?? "3x3",
+      customPuzzleName:
+        input.puzzle === "OTHER" && input.customPuzzleName?.trim()
+          ? input.customPuzzleName.trim()
+          : undefined,
+      autoDiagram: input.autoDiagram,
     };
     setCases((prev) => [...prev, newCase]);
     return newCase;

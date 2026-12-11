@@ -15,6 +15,13 @@ import {
 } from "lucide-react";
 import { formatTimeMs } from "@/lib/cubeUtils";
 import {
+  customCaseToScdbCase,
+  getPuzzleDisplayName,
+  getPuzzleShortLabel,
+  isCatalogPuzzleId,
+  resolveCasePuzzle,
+} from "@/lib/customPuzzleUtils";
+import {
   fetchScdbManifest,
   fetchScdbSet,
   findLegacyCaseIdForScdb,
@@ -23,6 +30,7 @@ import {
 import type {
   CaseStatus,
   CfopCase,
+  CustomPuzzleId,
   GrimoireDrillTarget,
   ScdbCase,
   ScdbCaseOverride,
@@ -44,13 +52,14 @@ interface GrimoireTabProps {
   ) => void;
   onSelectCase: (cfopCase: CfopCase) => void;
   onSelectScdbCase: (scdbCase: ScdbCase) => void;
-  onOpenNewAlgModal: () => void;
+  onOpenNewAlgModal: (initialPuzzle?: CustomPuzzleId) => void;
   onTrainSet: (target: GrimoireDrillTarget) => void;
 }
 
 type StatusFilter = "ALL" | CaseStatus;
 type CaseSortMode = "default" | "study";
 const CUSTOM_MODEL_ID = "__CUSTOM__";
+const CUSTOM_SET_ID = "__CUSTOM_SET__";
 const PAGE_SIZE = 60;
 const SORT_PREF_KEY = "cfop-sub5-grimoire-sort-v1";
 
@@ -93,6 +102,7 @@ export function GrimoireTab({
   const [setError, setSetError] = useState<string | null>(null);
 
   const [subgroupFilter, setSubgroupFilter] = useState<string>("ALL");
+  const [customPuzzleFilter, setCustomPuzzleFilter] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
@@ -128,6 +138,36 @@ export function GrimoireTab({
     [cases]
   );
 
+  const customCasesByModel = useMemo(() => {
+    const map = new Map<string, CfopCase[]>();
+    for (const c of customCases) {
+      const p = resolveCasePuzzle(c);
+      const list = map.get(p);
+      if (list) list.push(c);
+      else map.set(p, [c]);
+    }
+    return map;
+  }, [customCases]);
+
+  const availableCustomPuzzles = useMemo(() => {
+    const seen = new Map<string, { id: string; label: string; count: number }>();
+    for (const c of customCases) {
+      const p = resolveCasePuzzle(c);
+      const key = p === "OTHER" && c.customPuzzleName ? `OTHER:${c.customPuzzleName}` : p;
+      const existing = seen.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        seen.set(key, {
+          id: key,
+          label: getPuzzleDisplayName(p, c.customPuzzleName),
+          count: 1,
+        });
+      }
+    }
+    return [...seen.values()];
+  }, [customCases]);
+
   // Load SpeedCubeDB manifest once
   useEffect(() => {
     let cancelled = false;
@@ -155,24 +195,36 @@ export function GrimoireTab({
 
   const effectiveSetId = useMemo(() => {
     if (selectedModel === CUSTOM_MODEL_ID || !activeModelMeta) return "";
+    if (selectedSetId === CUSTOM_SET_ID) return CUSTOM_SET_ID;
     return activeModelMeta.sets.some((s) => s.id === selectedSetId)
       ? selectedSetId
       : activeModelMeta.sets[0]?.id ?? "";
   }, [selectedModel, activeModelMeta, selectedSetId]);
 
+  const isViewingCustomView =
+    selectedModel === CUSTOM_MODEL_ID || effectiveSetId === CUSTOM_SET_ID;
+
+  const activeCustomSource = useMemo(() => {
+    if (selectedModel === CUSTOM_MODEL_ID) return customCases;
+    if (effectiveSetId === CUSTOM_SET_ID) {
+      return customCasesByModel.get(selectedModel) ?? [];
+    }
+    return [];
+  }, [selectedModel, effectiveSetId, customCases, customCasesByModel]);
+
   const currentSetKey =
-    activeModelMeta && effectiveSetId
+    activeModelMeta && effectiveSetId && effectiveSetId !== CUSTOM_SET_ID
       ? `${activeModelMeta.id}:${effectiveSetId}`
       : null;
 
   const loadingSet =
-    selectedModel !== CUSTOM_MODEL_ID &&
+    !isViewingCustomView &&
     !manifestError &&
     !setError &&
     (!currentSetKey || loadedSetKey !== currentSetKey);
 
   useEffect(() => {
-    if (selectedModel === CUSTOM_MODEL_ID || !activeModelMeta || !effectiveSetId) {
+    if (isViewingCustomView || !activeModelMeta || !effectiveSetId) {
       return;
     }
     const targetKey = `${activeModelMeta.id}:${effectiveSetId}`;
@@ -197,10 +249,10 @@ export function GrimoireTab({
     return () => {
       cancelled = true;
     };
-  }, [selectedModel, effectiveSetId, activeModelMeta]);
+  }, [isViewingCustomView, effectiveSetId, activeModelMeta]);
 
   const resolvedScdbItems = useMemo(() => {
-    if (!activeSetData || selectedModel === CUSTOM_MODEL_ID) return [];
+    if (!activeSetData || isViewingCustomView) return [];
     return activeSetData.cases.map((scdbCase) => {
       const legacyId = findLegacyCaseIdForScdb(scdbCase);
       const resolved = resolveScdbCaseState(
@@ -210,7 +262,7 @@ export function GrimoireTab({
       );
       return { scdbCase, legacyId, resolved };
     });
-  }, [activeSetData, selectedModel, scdbOverrides, legacyCasesById]);
+  }, [activeSetData, isViewingCustomView, scdbOverrides, legacyCasesById]);
 
   const setStats = useMemo(() => {
     const counts: Record<StatusFilter, number> = {
@@ -220,9 +272,9 @@ export function GrimoireTab({
       aprendendo: 0,
       nao_iniciado: 0,
     };
-    if (selectedModel === CUSTOM_MODEL_ID) {
-      counts.ALL = customCases.length;
-      for (const c of customCases) counts[c.status] += 1;
+    if (isViewingCustomView) {
+      counts.ALL = activeCustomSource.length;
+      for (const c of activeCustomSource) counts[c.status] += 1;
       return counts;
     }
     counts.ALL = resolvedScdbItems.length;
@@ -230,17 +282,17 @@ export function GrimoireTab({
       counts[item.resolved.status] += 1;
     }
     return counts;
-  }, [selectedModel, customCases, resolvedScdbItems]);
+  }, [isViewingCustomView, activeCustomSource, resolvedScdbItems]);
 
   const availableSubgroups = useMemo(() => {
-    if (selectedModel === CUSTOM_MODEL_ID) {
-      return [...new Set(customCases.map((c) => c.category).filter(Boolean))];
+    if (isViewingCustomView) {
+      return [...new Set(activeCustomSource.map((c) => c.category).filter(Boolean))];
     }
     return activeSetData?.subgroups ?? [];
-  }, [selectedModel, customCases, activeSetData]);
+  }, [isViewingCustomView, activeCustomSource, activeSetData]);
 
   const filteredScdbItems = useMemo(() => {
-    if (selectedModel === CUSTOM_MODEL_ID) return [];
+    if (isViewingCustomView) return [];
     const q = searchQuery.trim().toLowerCase();
     const filtered = resolvedScdbItems.filter(({ scdbCase, resolved }) => {
       if (statusFilter !== "ALL" && resolved.status !== statusFilter) return false;
@@ -261,7 +313,7 @@ export function GrimoireTab({
       ? sortByStudyOrder(filtered, (i) => i.resolved.status)
       : filtered;
   }, [
-    selectedModel,
+    isViewingCustomView,
     resolvedScdbItems,
     statusFilter,
     subgroupFilter,
@@ -270,15 +322,24 @@ export function GrimoireTab({
   ]);
 
   const filteredCustomCases = useMemo(() => {
-    if (selectedModel !== CUSTOM_MODEL_ID) return [];
+    if (!isViewingCustomView) return [];
     const q = searchQuery.trim().toLowerCase();
-    const filtered = customCases.filter((c) => {
+    const filtered = activeCustomSource.filter((c) => {
       if (statusFilter !== "ALL" && c.status !== statusFilter) return false;
       if (subgroupFilter !== "ALL" && c.category !== subgroupFilter) {
         return false;
       }
+      if (selectedModel === CUSTOM_MODEL_ID && customPuzzleFilter !== "ALL") {
+        const p = resolveCasePuzzle(c);
+        const key =
+          p === "OTHER" && c.customPuzzleName ? `OTHER:${c.customPuzzleName}` : p;
+        if (key !== customPuzzleFilter) return false;
+      }
       if (q) {
-        const hay = `${c.code} ${c.stage} ${c.category} ${c.selectedAlg} ${c.notes}`.toLowerCase();
+        const p = resolveCasePuzzle(c);
+        const puzzleName = getPuzzleDisplayName(p, c.customPuzzleName);
+        const hay =
+          `${c.code} ${puzzleName} ${c.stage} ${c.category} ${c.selectedAlg} ${c.notes}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -286,11 +347,21 @@ export function GrimoireTab({
     return sortMode === "study"
       ? sortByStudyOrder(filtered, (c) => c.status)
       : filtered;
-  }, [selectedModel, customCases, statusFilter, subgroupFilter, searchQuery, sortMode]);
+  }, [
+    isViewingCustomView,
+    activeCustomSource,
+    selectedModel,
+    customPuzzleFilter,
+    statusFilter,
+    subgroupFilter,
+    searchQuery,
+    sortMode,
+  ]);
 
   const handleModelSwitch = (modelId: string) => {
     setSelectedModel(modelId);
     setSubgroupFilter("ALL");
+    setCustomPuzzleFilter("ALL");
     setStatusFilter("ALL");
     setSearchQuery("");
     setVisibleLimit(PAGE_SIZE);
@@ -300,6 +371,20 @@ export function GrimoireTab({
         setSelectedSetId(m.sets[0].id);
       }
     }
+  };
+
+  const getSuggestedNewAlgPuzzle = (): CustomPuzzleId => {
+    if (selectedModel !== CUSTOM_MODEL_ID && isCatalogPuzzleId(selectedModel)) {
+      return selectedModel;
+    }
+    if (selectedModel === CUSTOM_MODEL_ID && customPuzzleFilter !== "ALL") {
+      if (customPuzzleFilter.startsWith("OTHER:")) return "OTHER";
+      if (isCatalogPuzzleId(customPuzzleFilter)) return customPuzzleFilter;
+      if (customPuzzleFilter === "6x6" || customPuzzleFilter === "7x7") {
+        return customPuzzleFilter;
+      }
+    }
+    return "3x3";
   };
 
   const handleSetSwitch = (setId: string) => {
@@ -327,10 +412,9 @@ export function GrimoireTab({
     setStats.ALL > 0 ? Math.round((setStats.dominado / setStats.ALL) * 100) : 0;
 
   const displayedScdb = filteredScdbItems.slice(0, visibleLimit);
-  const totalFilteredCount =
-    selectedModel === CUSTOM_MODEL_ID
-      ? filteredCustomCases.length
-      : filteredScdbItems.length;
+  const totalFilteredCount = isViewingCustomView
+    ? filteredCustomCases.length
+    : filteredScdbItems.length;
 
   return (
     <div className="space-y-5">
@@ -354,7 +438,7 @@ export function GrimoireTab({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {selectedModel !== CUSTOM_MODEL_ID && filteredScdbItems.length > 0 && (
+            {!isViewingCustomView && filteredScdbItems.length > 0 && (
               <button
                 type="button"
                 onClick={() =>
@@ -372,9 +456,30 @@ export function GrimoireTab({
                 Treinar este conjunto ({filteredScdbItems.length})
               </button>
             )}
+            {isViewingCustomView && filteredCustomCases.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  onTrainSet({
+                    model:
+                      selectedModel === CUSTOM_MODEL_ID
+                        ? "Custom"
+                        : activeModelMeta?.label ?? selectedModel,
+                    setId: "CUSTOM",
+                    setLabel: "Meus Customizados",
+                    subgroup: subgroupFilter !== "ALL" ? subgroupFilter : undefined,
+                    cases: filteredCustomCases.map(customCaseToScdbCase),
+                  })
+                }
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-bold text-emerald-200 transition hover:bg-emerald-500/25"
+              >
+                <Play className="h-3.5 w-3.5 fill-current" />
+                Treinar este conjunto ({filteredCustomCases.length})
+              </button>
+            )}
             <button
               type="button"
-              onClick={onOpenNewAlgModal}
+              onClick={() => onOpenNewAlgModal(getSuggestedNewAlgPuzzle())}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-bold text-zinc-950 shadow-sm transition hover:bg-amber-300"
             >
               <Plus className="h-4 w-4" />
@@ -422,7 +527,7 @@ export function GrimoireTab({
         {activeModelMeta && selectedModel !== CUSTOM_MODEL_ID && (
           <div className="mt-3 flex flex-wrap gap-1.5 border-t border-zinc-800/80 pt-3">
             {activeModelMeta.sets.map((s) => {
-              const active = selectedSetId === s.id;
+              const active = effectiveSetId === s.id;
               return (
                 <button
                   key={s.id}
@@ -438,6 +543,20 @@ export function GrimoireTab({
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => handleSetSwitch(CUSTOM_SET_ID)}
+              className={`cursor-pointer rounded-lg border px-2.5 py-1 font-mono text-[11px] font-semibold tabular-nums transition ${
+                effectiveSetId === CUSTOM_SET_ID
+                  ? "border-violet-400/80 bg-violet-500/20 text-violet-100"
+                  : "border-zinc-800 bg-zinc-900/50 text-violet-300 hover:border-violet-500/40 hover:text-violet-200"
+              }`}
+            >
+              Meus Customizados{" "}
+              <span className="text-violet-300/70">
+                ({(customCasesByModel.get(activeModelMeta.id) ?? []).length})
+              </span>
+            </button>
           </div>
         )}
 
@@ -448,7 +567,9 @@ export function GrimoireTab({
               <span className="text-xs font-semibold uppercase tracking-wider text-amber-400">
                 {selectedModel === CUSTOM_MODEL_ID
                   ? "Algoritmos Personalizados"
-                  : `${activeModelMeta?.label ?? selectedModel} · ${activeSetData?.label ?? selectedSetId}`}
+                  : effectiveSetId === CUSTOM_SET_ID
+                    ? `${activeModelMeta?.label ?? selectedModel} · Meus Customizados`
+                    : `${activeModelMeta?.label ?? selectedModel} · ${activeSetData?.label ?? selectedSetId}`}
               </span>
               <span className="ml-2 text-xs text-zinc-500">
                 Progresso manual de domínio
@@ -510,6 +631,27 @@ export function GrimoireTab({
       {/* Filter Bar */}
       <section className="flex flex-col gap-3 rounded-2xl border border-zinc-800/80 bg-zinc-950/60 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2.5">
+          {selectedModel === CUSTOM_MODEL_ID && availableCustomPuzzles.length > 0 && (
+            <select
+              value={customPuzzleFilter}
+              onChange={(e) => {
+                setCustomPuzzleFilter(e.target.value);
+                setVisibleLimit(PAGE_SIZE);
+              }}
+              aria-label="Filtrar por cubo"
+              className="max-w-xs rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-medium text-zinc-200 focus:border-amber-400 focus:outline-none"
+            >
+              <option value="ALL">
+                Todos os cubos ({availableCustomPuzzles.length})
+              </option>
+              {availableCustomPuzzles.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label} ({p.count})
+                </option>
+              ))}
+            </select>
+          )}
+
           <select
             value={subgroupFilter}
             onChange={(e) => {
@@ -582,30 +724,32 @@ export function GrimoireTab({
         </div>
       )}
 
-      {selectedModel !== CUSTOM_MODEL_ID && loadingSet && (
+      {!isViewingCustomView && loadingSet && (
         <div className="flex items-center justify-center gap-2 rounded-2xl border border-zinc-800 bg-zinc-950/60 py-14 text-xs text-zinc-400">
           <Loader2 className="h-4 w-4 animate-spin text-amber-400" />
           Carregando conjunto {selectedModel}/{selectedSetId}...
         </div>
       )}
 
-      {/* Custom Cases Grid */}
-      {selectedModel === CUSTOM_MODEL_ID &&
+      {/* Custom Cases Grid (global tab or per-puzzle custom set) */}
+      {isViewingCustomView &&
         (filteredCustomCases.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-zinc-800 bg-zinc-950/60 py-14 text-center">
             <p className="text-sm font-medium text-zinc-300">
-              {customCases.length === 0
-                ? "Você ainda não cadastrou nenhum algoritmo customizado."
+              {activeCustomSource.length === 0
+                ? selectedModel === CUSTOM_MODEL_ID
+                  ? "Você ainda não cadastrou nenhum algoritmo customizado."
+                  : `Você ainda não cadastrou algoritmos customizados para ${activeModelMeta?.label ?? selectedModel}.`
                 : "Nenhum caso encontrado com os filtros atuais."}
             </p>
-            {customCases.length === 0 && (
+            {activeCustomSource.length === 0 && (
               <button
                 type="button"
-                onClick={onOpenNewAlgModal}
+                onClick={() => onOpenNewAlgModal(getSuggestedNewAlgPuzzle())}
                 className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs font-bold text-zinc-950 hover:bg-amber-300"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Adicionar Primeiro Algoritmo
+                Adicionar Algoritmo
               </button>
             )}
           </div>
@@ -613,6 +757,11 @@ export function GrimoireTab({
           <div className="grid gap-3.5 md:grid-cols-2">
             {filteredCustomCases.map((cfopCase) => {
               const isCopied = copiedId === cfopCase.id;
+              const casePuzzle = resolveCasePuzzle(cfopCase);
+              const casePuzzleShort = getPuzzleShortLabel(
+                casePuzzle,
+                cfopCase.customPuzzleName
+              );
               return (
                 <article
                   key={cfopCase.id}
@@ -627,8 +776,11 @@ export function GrimoireTab({
                           <h3 className="text-base font-bold text-zinc-50">
                             {cfopCase.code}
                           </h3>
+                          <span className="rounded-md border border-sky-400/35 bg-sky-500/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-sky-200">
+                            {casePuzzleShort}
+                          </span>
                           <span className="rounded-md border border-violet-400/35 bg-violet-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-violet-300">
-                            Custom · {cfopCase.stage}
+                            {cfopCase.stage}
                           </span>
                         </div>
                         {cfopCase.drillStats.attempts > 0 && (
@@ -683,7 +835,7 @@ export function GrimoireTab({
         ))}
 
       {/* SpeedCubeDB Multi-Model Cases Grid */}
-      {selectedModel !== CUSTOM_MODEL_ID && !loadingSet && !setError && (
+      {!isViewingCustomView && !loadingSet && !setError && (
         <>
           {displayedScdb.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-zinc-800 bg-zinc-950/60 py-14 text-center text-sm text-zinc-400">

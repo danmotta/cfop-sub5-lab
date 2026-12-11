@@ -11,13 +11,17 @@ import {
   UserCheck,
   X,
 } from "lucide-react";
-import type { CaseStatus, CfopCase } from "@/types/cfop";
+import type { CaseStatus, CfopCase, CustomPuzzleId } from "@/types/cfop";
+import { countMoves, formatTimeMs } from "@/lib/cubeUtils";
 import {
-  countMoves,
-  formatTimeMs,
-  invertAlgorithm,
-  validateCubeNotation,
-} from "@/lib/cubeUtils";
+  CUSTOM_PUZZLE_BY_ID,
+  CUSTOM_PUZZLE_OPTIONS,
+  getPuzzleShortLabel,
+  getStagePresetsForPuzzle,
+  invertPuzzleAlgorithm,
+  resolveCasePuzzle,
+  validatePuzzleNotation,
+} from "@/lib/customPuzzleUtils";
 import { CaseDiagram } from "./CaseDiagram";
 import { StatusPills } from "./StatusPill";
 
@@ -36,6 +40,9 @@ interface CaseDrawerProps {
         | "category"
         | "stage"
         | "hideDiagram"
+        | "puzzle"
+        | "customPuzzleName"
+        | "autoDiagram"
       >
     >
   ) => void;
@@ -64,6 +71,10 @@ export function CaseDrawer({
   const [notesInput, setNotesInput] = useState(cfopCase?.notes ?? "");
   const [codeInput, setCodeInput] = useState(cfopCase?.code ?? "");
   const [categoryInput, setCategoryInput] = useState(cfopCase?.category ?? "");
+  const [stageInput, setStageInput] = useState(cfopCase?.stage ?? "CUSTOM");
+  const [customPuzzleNameInput, setCustomPuzzleNameInput] = useState(
+    cfopCase?.customPuzzleName ?? ""
+  );
   const [copiedField, setCopiedField] = useState<"alg" | "setup" | null>(null);
 
   // New personal variant form
@@ -85,8 +96,16 @@ export function CaseDrawer({
 
   if (!cfopCase) return null;
 
-  const setupScramble = invertAlgorithm(algInput || cfopCase.selectedAlg);
-  const moveCount = countMoves(algInput || cfopCase.selectedAlg);
+  const puzzle = resolveCasePuzzle(cfopCase);
+  const puzzleMeta = CUSTOM_PUZZLE_BY_ID[puzzle];
+  const puzzleShort = getPuzzleShortLabel(puzzle, cfopCase.customPuzzleName);
+  const activeAlgStr = algInput || cfopCase.selectedAlg;
+  const activeNotation = validatePuzzleNotation(puzzle, activeAlgStr);
+  const setupScramble =
+    activeNotation.valid && puzzle !== "OTHER"
+      ? invertPuzzleAlgorithm(puzzle, activeAlgStr)
+      : "";
+  const moveCount = activeNotation.moveCount;
   const customVariants = cfopCase.customVariants ?? [];
 
   const handleCopy = async (text: string, field: "alg" | "setup") => {
@@ -120,14 +139,14 @@ export function CaseDrawer({
 
   const handleSaveNewVariant = (e: React.FormEvent) => {
     e.preventDefault();
-    const check = validateCubeNotation(variantAlg);
+    const check = validatePuzzleNotation(puzzle, variantAlg);
     if (!variantAlg.trim()) {
       setVariantError("Digite a sequência de movimentos da variante.");
       return;
     }
     if (!check.valid) {
       setVariantError(
-        `Notação inválida: ${check.invalidTokens.join(", ")}`
+        `Notação inválida para ${puzzleMeta.label}: ${check.invalidTokens.join(", ")}`
       );
       return;
     }
@@ -159,6 +178,11 @@ export function CaseDrawer({
             <CaseDiagram cfopCase={cfopCase} size={92} />
             <div>
               <div className="flex flex-wrap items-center gap-2">
+                {puzzle !== "3x3" && (
+                  <span className="rounded border border-sky-400/35 bg-sky-500/15 px-2 py-0.5 font-mono text-xs font-bold text-sky-200">
+                    {puzzleShort}
+                  </span>
+                )}
                 <span className="rounded border border-amber-400/30 bg-amber-400/15 px-2 py-0.5 font-mono text-xs font-semibold text-amber-300">
                   {cfopCase.stage}
                 </span>
@@ -196,47 +220,198 @@ export function CaseDrawer({
         <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
           {/* Custom Case Identity Fields (if custom) */}
           {cfopCase.isCustomCase && (
-            <section className="grid gap-3 rounded-xl border border-zinc-800/90 bg-zinc-900/40 p-3.5 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="drawer-custom-code"
-                  className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400"
-                >
-                  Nome / Código do Caso
-                </label>
-                <input
-                  id="drawer-custom-code"
-                  type="text"
-                  value={codeInput}
-                  onChange={(e) => {
-                    setCodeInput(e.target.value);
-                    if (e.target.value.trim()) {
-                      onUpdate(cfopCase.id, { code: e.target.value.trim() });
-                    }
-                  }}
-                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-100 focus:border-amber-400 focus:outline-none"
-                />
+            <section className="space-y-3 rounded-xl border border-zinc-800/90 bg-zinc-900/40 p-3.5">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="drawer-custom-puzzle"
+                    className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400"
+                  >
+                    Cubo / Puzzle
+                  </label>
+                  <select
+                    id="drawer-custom-puzzle"
+                    value={puzzle}
+                    onChange={(e) => {
+                      const nextPuzzle = e.target.value as CustomPuzzleId;
+                      const nextPresets = getStagePresetsForPuzzle(nextPuzzle);
+                      const supportsAuto =
+                        CUSTOM_PUZZLE_BY_ID[nextPuzzle].supportsAutoDiagram;
+                      onUpdate(cfopCase.id, {
+                        puzzle: nextPuzzle,
+                        customPuzzleName:
+                          nextPuzzle === "OTHER"
+                            ? customPuzzleNameInput.trim() || undefined
+                            : undefined,
+                        autoDiagram: nextPuzzle === "3x3" ? cfopCase.autoDiagram : supportsAuto,
+                        hideDiagram:
+                          nextPuzzle !== "3x3" && !supportsAuto
+                            ? true
+                            : cfopCase.hideDiagram,
+                        stage: nextPresets.some((p) => p.id === stageInput)
+                          ? stageInput
+                          : nextPresets[0]?.id ?? "CUSTOM",
+                      });
+                      if (!nextPresets.some((p) => p.id === stageInput)) {
+                        setStageInput(nextPresets[0]?.id ?? "CUSTOM");
+                      }
+                    }}
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-100 focus:border-amber-400 focus:outline-none"
+                  >
+                    {CUSTOM_PUZZLE_OPTIONS.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="drawer-custom-stage"
+                    className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400"
+                  >
+                    Etapa / Conjunto
+                  </label>
+                  <input
+                    id="drawer-custom-stage"
+                    type="text"
+                    value={stageInput}
+                    onChange={(e) => {
+                      setStageInput(e.target.value);
+                      if (e.target.value.trim()) {
+                        onUpdate(cfopCase.id, { stage: e.target.value.trim() });
+                      }
+                    }}
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-100 focus:border-amber-400 focus:outline-none"
+                  />
+                </div>
               </div>
-              <div>
-                <label
-                  htmlFor="drawer-custom-category"
-                  className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400"
-                >
-                  Categoria / Subgrupo
-                </label>
-                <input
-                  id="drawer-custom-category"
-                  type="text"
-                  value={categoryInput}
-                  onChange={(e) => {
-                    setCategoryInput(e.target.value);
-                    onUpdate(cfopCase.id, {
-                      category: e.target.value.trim() || cfopCase.stage,
-                    });
-                  }}
-                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-100 focus:border-amber-400 focus:outline-none"
-                />
+
+              {puzzle === "OTHER" && (
+                <div>
+                  <label
+                    htmlFor="drawer-custom-puzzle-name"
+                    className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400"
+                  >
+                    Nome do Puzzle Personalizado
+                  </label>
+                  <input
+                    id="drawer-custom-puzzle-name"
+                    type="text"
+                    value={customPuzzleNameInput}
+                    onChange={(e) => {
+                      setCustomPuzzleNameInput(e.target.value);
+                      onUpdate(cfopCase.id, {
+                        customPuzzleName: e.target.value.trim() || undefined,
+                      });
+                    }}
+                    placeholder="Ex: FTO, Clock, Kilominx"
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-100 placeholder-zinc-600 focus:border-amber-400 focus:outline-none"
+                  />
+                </div>
+              )}
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="drawer-custom-code"
+                    className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400"
+                  >
+                    Nome / Código do Caso
+                  </label>
+                  <input
+                    id="drawer-custom-code"
+                    type="text"
+                    value={codeInput}
+                    onChange={(e) => {
+                      setCodeInput(e.target.value);
+                      if (e.target.value.trim()) {
+                        onUpdate(cfopCase.id, { code: e.target.value.trim() });
+                      }
+                    }}
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-100 focus:border-amber-400 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="drawer-custom-category"
+                    className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400"
+                  >
+                    Categoria / Subgrupo
+                  </label>
+                  <input
+                    id="drawer-custom-category"
+                    type="text"
+                    value={categoryInput}
+                    onChange={(e) => {
+                      setCategoryInput(e.target.value);
+                      onUpdate(cfopCase.id, {
+                        category: e.target.value.trim() || cfopCase.stage,
+                      });
+                    }}
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-100 focus:border-amber-400 focus:outline-none"
+                  />
+                </div>
               </div>
+
+              {puzzleMeta.supportsAutoDiagram && (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800/70 pt-2.5">
+                  <span className="text-[11px] font-medium text-zinc-400">
+                    Diagrama visual
+                  </span>
+                  <div className="inline-flex rounded-lg border border-zinc-800 bg-zinc-950 p-0.5">
+                    {puzzle === "3x3" && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdate(cfopCase.id, {
+                            hideDiagram: false,
+                            autoDiagram: false,
+                          })
+                        }
+                        className={`cursor-pointer rounded-md px-2 py-0.5 text-[11px] font-semibold transition ${
+                          !cfopCase.hideDiagram && !cfopCase.autoDiagram
+                            ? "bg-amber-400 text-zinc-950"
+                            : "text-zinc-400 hover:text-zinc-200"
+                        }`}
+                      >
+                        Manual 3×3
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdate(cfopCase.id, {
+                          hideDiagram: false,
+                          autoDiagram: true,
+                        })
+                      }
+                      className={`cursor-pointer rounded-md px-2 py-0.5 text-[11px] font-semibold transition ${
+                        !cfopCase.hideDiagram &&
+                        (cfopCase.autoDiagram || puzzle !== "3x3")
+                          ? "bg-amber-400 text-zinc-950"
+                          : "text-zinc-400 hover:text-zinc-200"
+                      }`}
+                    >
+                      Automático
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdate(cfopCase.id, { hideDiagram: true })
+                      }
+                      className={`cursor-pointer rounded-md px-2 py-0.5 text-[11px] font-semibold transition ${
+                        cfopCase.hideDiagram
+                          ? "bg-amber-400 text-zinc-950"
+                          : "text-zinc-400 hover:text-zinc-200"
+                      }`}
+                    >
+                      Sem diagrama
+                    </button>
+                  </div>
+                </div>
+              )}
             </section>
           )}
 
@@ -283,9 +458,15 @@ export function CaseDrawer({
               type="text"
               value={algInput}
               onChange={(e) => handleAlgChange(e.target.value)}
-              placeholder="Cole seu algoritmo exato (ex: R U R' U' R' F R F')"
+              placeholder={puzzleMeta.algPlaceholder}
               className="w-full rounded-xl border border-zinc-700/80 bg-zinc-950 px-4 py-3 font-mono text-sm font-medium text-amber-200 placeholder-zinc-600 focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-400/20"
             />
+            {algInput.trim() && !activeNotation.valid && (
+              <p className="mt-1.5 text-[11px] font-medium text-rose-400">
+                Notação inválida para {puzzleMeta.label}:{" "}
+                {activeNotation.invalidTokens.join(", ")}
+              </p>
+            )}
           </section>
 
           {/* Popular Variants (1-click) */}

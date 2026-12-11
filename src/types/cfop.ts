@@ -1,3 +1,16 @@
+export type CustomPuzzleId =
+  | "3x3"
+  | "2x2"
+  | "4x4"
+  | "5x5"
+  | "6x6"
+  | "7x7"
+  | "Megaminx"
+  | "Pyraminx"
+  | "Skewb"
+  | "SQ1"
+  | "OTHER";
+
 export type CaseStage =
   | "OLL"
   | "PLL"
@@ -5,7 +18,8 @@ export type CaseStage =
   | "COLL"
   | "WV"
   | "ZBLL"
-  | "CUSTOM";
+  | "CUSTOM"
+  | (string & {});
 
 export type CaseStatus =
   | "nao_iniciado"
@@ -48,6 +62,9 @@ export interface CfopCase {
   drillStats: DrillStats;
   isCustomCase?: boolean;
   hideDiagram?: boolean;
+  puzzle?: CustomPuzzleId;
+  customPuzzleName?: string;
+  autoDiagram?: boolean;
 }
 
 export type DrillCategory =

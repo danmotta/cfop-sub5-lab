@@ -5,6 +5,7 @@ import type {
   CaseStage,
   CaseStatus,
   CfopCase,
+  CustomPuzzleId,
   CustomVariant,
   F2lCase,
   F2lSlot,
@@ -84,6 +85,8 @@ export interface PersistedState {
 
 export interface NewCustomCaseInput {
   code: string;
+  puzzle?: CustomPuzzleId;
+  customPuzzleName?: string;
   stage: CaseStage;
   category: string;
   selectedAlg: string;
@@ -92,6 +95,7 @@ export interface NewCustomCaseInput {
   topGrid: boolean[];
   sideBars: SideBars;
   hideDiagram: boolean;
+  autoDiagram?: boolean;
 }
 
 export const SEED_IDS = new Set(INITIAL_CFOP_CASES.map((c) => c.id));
