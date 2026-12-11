@@ -1,13 +1,21 @@
 "use client";
 
-import React, { useId } from "react";
+import React, { useId, useMemo } from "react";
 import type { CfopCase } from "@/types/cfop";
+import {
+  buildCustomPuzzleVisual,
+  CUSTOM_PUZZLE_BY_ID,
+  getPuzzleShortLabel,
+  resolveCasePuzzle,
+} from "@/lib/customPuzzleUtils";
+import { MultiPuzzleDiagram } from "./MultiPuzzleDiagram";
 
 interface CaseDiagramProps {
   cfopCase: Pick<
     CfopCase,
     "stage" | "topGrid" | "sideBars" | "pllArrows" | "code" | "hideDiagram"
-  >;
+  > &
+    Partial<Pick<CfopCase, "puzzle" | "customPuzzleName" | "selectedAlg" | "autoDiagram">>;
   size?: number;
   className?: string;
 }
@@ -32,12 +40,57 @@ export function CaseDiagram({
 }: CaseDiagramProps) {
   const markerId = useId();
   const isPLL = cfopCase.stage === "PLL";
+  const puzzle = resolveCasePuzzle({ puzzle: cfopCase.puzzle });
+  const puzzleMeta = CUSTOM_PUZZLE_BY_ID[puzzle];
+  const puzzleShort = getPuzzleShortLabel(puzzle, cfopCase.customPuzzleName);
+
+  const useMultiPuzzleAuto =
+    !cfopCase.hideDiagram &&
+    (puzzle !== "3x3" || Boolean(cfopCase.autoDiagram));
+
+  const autoVisualData = useMemo(() => {
+    if (!useMultiPuzzleAuto || !puzzleMeta.supportsAutoDiagram) return null;
+    const alg = cfopCase.selectedAlg?.trim() ?? "";
+    if (!alg) return null;
+    return buildCustomPuzzleVisual(puzzle, alg);
+  }, [useMultiPuzzleAuto, puzzleMeta.supportsAutoDiagram, puzzle, cfopCase.selectedAlg]);
+
+  if (useMultiPuzzleAuto) {
+    if (autoVisualData && autoVisualData.visual.kind !== "badge") {
+      return (
+        <MultiPuzzleDiagram
+          visual={autoVisualData.visual}
+          code={cfopCase.code}
+          model={puzzleShort}
+          setId={cfopCase.stage}
+          setup={autoVisualData.setup}
+          standardAlg={cfopCase.selectedAlg}
+          size={size}
+          className={className}
+        />
+      );
+    }
+    return (
+      <MultiPuzzleDiagram
+        visual={{ kind: "badge" }}
+        code={cfopCase.code}
+        model={puzzleShort}
+        setId={cfopCase.stage}
+        size={size}
+        className={className}
+      />
+    );
+  }
 
   if (cfopCase.hideDiagram) {
     const shortCode =
       cfopCase.code.length > 10
         ? `${cfopCase.code.slice(0, 9)}…`
         : cfopCase.code;
+    const badgeTop =
+      puzzle !== "3x3"
+        ? `${puzzleShort} · ${cfopCase.stage}`.slice(0, 14)
+        : cfopCase.stage.slice(0, 12);
     return (
       <svg
         width={size}
@@ -58,9 +111,9 @@ export function CaseDiagram({
           strokeWidth="1.5"
         />
         <rect
-          x="22"
+          x="14"
           y="24"
-          width="76"
+          width="92"
           height="22"
           rx="6"
           fill="#1e1b11"
@@ -73,11 +126,11 @@ export function CaseDiagram({
           y="39"
           textAnchor="middle"
           fill="#fde047"
-          fontSize="11"
+          fontSize="10"
           fontWeight="700"
           fontFamily="var(--font-jetbrains-mono), monospace"
         >
-          {cfopCase.stage}
+          {badgeTop}
         </text>
         <text
           x="60"

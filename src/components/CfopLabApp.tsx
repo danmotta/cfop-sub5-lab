@@ -18,6 +18,7 @@ import { computeSessionStats } from "@/lib/timerUtils";
 import { APP_NAME, APP_VERSION } from "@/lib/version";
 import type {
   CfopCase,
+  CustomPuzzleId,
   DrillCategory,
   F2lCase,
   GrimoireDrillTarget,
@@ -132,6 +133,8 @@ export function CfopLabApp() {
   const [drawerScdbCase, setDrawerScdbCase] = useState<ScdbCase | null>(null);
   const [f2lDrawerCaseId, setF2lDrawerCaseId] = useState<string | null>(null);
   const [newAlgModalOpen, setNewAlgModalOpen] = useState(false);
+  const [newAlgInitialPuzzle, setNewAlgInitialPuzzle] =
+    useState<CustomPuzzleId>("3x3");
   const [recommendedCategory, setRecommendedCategory] = useState<
     DrillCategory | undefined
   >(undefined);
@@ -441,7 +444,10 @@ export function CfopLabApp() {
                 }
                 onSelectCase={(c) => setDrawerCaseId(c.id)}
                 onSelectScdbCase={(c) => setDrawerScdbCase(c)}
-                onOpenNewAlgModal={() => setNewAlgModalOpen(true)}
+                onOpenNewAlgModal={(puzzle) => {
+                  setNewAlgInitialPuzzle(puzzle ?? "3x3");
+                  setNewAlgModalOpen(true);
+                }}
                 onTrainSet={(target) => {
                   setGrimoireDrillTarget(target);
                   setActiveTab("session");
@@ -507,10 +513,11 @@ export function CfopLabApp() {
         )}
       </main>
 
-      {/* New Algorithm Modal (COLL, WV, ZBLL, OLL/PLL extras, CUSTOM) */}
+      {/* New Algorithm Modal (Multi-Puzzle Custom Algorithms) */}
       {newAlgModalOpen && (
         <NewAlgModal
           open={newAlgModalOpen}
+          initialPuzzle={newAlgInitialPuzzle}
           onClose={() => setNewAlgModalOpen(false)}
           onCreate={(input) => {
             const created = addCustomCase(input);
