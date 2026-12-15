@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { Activity, Film, Layers, Target, Zap } from "lucide-react";
+import { Activity, BookOpen, Film, Layers, Target, Zap } from "lucide-react";
 import {
   DRILL_CATEGORIES,
   generateDrillForCategory,
@@ -10,6 +10,7 @@ import {
   type MemoFilter,
   type TpsPoolFilter,
 } from "@/data/drillsData";
+import type { SessionTutorialSectionId } from "@/data/sessionTutorialData";
 import type { MetronomeController } from "@/hooks/useMetronome";
 import { solveAllSixCrosses } from "@/lib/crossSolver";
 import { findLegacyCaseIdForScdb } from "@/lib/speedcubedbCatalog";
@@ -59,6 +60,13 @@ const TwoSidedPllTrainer = dynamic(
   () =>
     import("./session/TwoSidedPllTrainer").then((m) => m.TwoSidedPllTrainer),
   { ssr: false, loading: () => <SubTabSkeleton /> }
+);
+const SessionTutorialModal = dynamic(
+  () =>
+    import("./session/SessionTutorialModal").then(
+      (m) => m.SessionTutorialModal
+    ),
+  { ssr: false }
 );
 
 export type SessionSubTab =
@@ -139,6 +147,14 @@ export function SessionTab({
   const [exerciseGroup, setExerciseGroup] = useState<
     "spec" | "classic" | "f1_lab"
   >("spec");
+  const [tutorialOpen, setTutorialOpen] = useState(false);
+  const [tutorialSection, setTutorialSection] =
+    useState<SessionTutorialSectionId>("overview");
+
+  const openTutorial = useCallback((section: SessionTutorialSectionId = "overview") => {
+    setTutorialSection(section);
+    setTutorialOpen(true);
+  }, []);
 
   // Config state
   const [selectedCategory, setSelectedCategory] = useState<DrillCategory>(
@@ -698,6 +714,15 @@ export function SessionTab({
             </button>
           );
         })}
+        <button
+          type="button"
+          onClick={() => openTutorial("overview")}
+          className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900/90 px-3 py-2 text-xs font-bold whitespace-nowrap text-amber-300 transition hover:border-amber-400/50 hover:bg-zinc-900"
+          title="Abrir tutorial geral e dos módulos da Sessão Focada"
+        >
+          <BookOpen className="h-3.5 w-3.5 shrink-0" />
+          <span>Tutorial</span>
+        </button>
       </nav>
 
       {/* Dockable Shared Metronome Widget (visible across Sessão Focada) */}
@@ -715,6 +740,7 @@ export function SessionTab({
           onUpdateCurriculum={onUpdateCurriculum}
           onToggleBlock={onToggleCurriculumBlock}
           onLaunchExercise={handleLaunchFromDiagnostics}
+          onOpenTutorial={() => openTutorial("diagnostics")}
         />
       )}
 
@@ -724,15 +750,21 @@ export function SessionTab({
           stats={twoSidedPllStats}
           onRecordAttempt={onRecordTwoSidedPll}
           onResetStats={onResetTwoSidedPll}
+          onOpenTutorial={() => openTutorial("two_sided_pll")}
         />
       )}
 
       {/* SUB-TAB 4: RECON STUDIO */}
-      {subTab === "recon_studio" && <ReconStudio />}
+      {subTab === "recon_studio" && (
+        <ReconStudio onOpenTutorial={() => openTutorial("recon_studio")} />
+      )}
 
       {/* SUB-TAB 5: PHASE DRILLS & WCA / GHOST */}
       {subTab === "phase_drills" && (
-        <PhaseDrillPanel active3x3Ao12Ms={active3x3Ao12Ms} />
+        <PhaseDrillPanel
+          active3x3Ao12Ms={active3x3Ao12Ms}
+          onOpenTutorial={() => openTutorial("phase_drills")}
+        />
       )}
 
       {/* SUB-TAB 2: EXERCISES (SPEC + CLASSIC + F1 LAB) */}
@@ -765,6 +797,7 @@ export function SessionTab({
             setSelectedCategory("scdb_set_drill");
             handleStartSession();
           }}
+          onOpenTutorial={() => openTutorial("exercises")}
         />
       )}
 
@@ -829,6 +862,15 @@ export function SessionTab({
           onPadPointerDown={handlePadPointerDown}
           onPadPointerUp={handlePadPointerUp}
           onRecordFeedback={handleRecordFeedback}
+        />
+      )}
+
+      {tutorialOpen && (
+        <SessionTutorialModal
+          initialSection={tutorialSection}
+          currentSubTab={subTab}
+          onClose={() => setTutorialOpen(false)}
+          onNavigateSubTab={(nextTab) => setSubTab(nextTab)}
         />
       )}
     </div>

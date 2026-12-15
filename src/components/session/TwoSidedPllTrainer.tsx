@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, CheckCircle2, RotateCcw, Target, Trash2, XCircle } from "lucide-react";
+import { ArrowRight, CheckCircle2, HelpCircle, RotateCcw, Target, Trash2, XCircle } from "lucide-react";
 import {
   AUF_OPTIONS,
   TWO_SIDED_PLL_CASES,
@@ -15,6 +15,7 @@ interface TwoSidedPllTrainerProps {
   stats: Record<string, TwoSidedPllCaseStat>;
   onRecordAttempt: (pllCode: string, correct: boolean, reactionMs: number) => void;
   onResetStats: () => void;
+  onOpenTutorial?: () => void;
 }
 
 function IsometricTwoSidedSvg({ quiz }: { quiz: TwoSidedPllQuizItem }) {
@@ -161,6 +162,7 @@ export function TwoSidedPllTrainer({
   stats,
   onRecordAttempt,
   onResetStats,
+  onOpenTutorial,
 }: TwoSidedPllTrainerProps) {
   const [requireAuf, setRequireAuf] = useState(false);
   const [slowestOnly, setSlowestOnly] = useState(false);
@@ -311,6 +313,18 @@ export function TwoSidedPllTrainer({
             >
               Focar 5 Mais Lentas ({slowestCodes.length})
             </button>
+            {onOpenTutorial && (
+              <button
+                type="button"
+                onClick={onOpenTutorial}
+                aria-label="Tutorial do módulo 2-Sided PLL"
+                title="Como usar o 2-Sided PLL (C4)"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-zinc-300 transition hover:border-amber-400/50 hover:text-amber-300"
+              >
+                <HelpCircle className="h-3.5 w-3.5" />
+                <span>?</span>
+              </button>
+            )}
           </div>
         </div>
 

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Flag, Layers, Play, RotateCcw, ShieldCheck, Square, Trophy } from "lucide-react";
+import { Flag, HelpCircle, Layers, Play, RotateCcw, ShieldCheck, Square, Trophy } from "lucide-react";
 import { INITIAL_CFOP_CASES } from "@/data/cfopData";
 import { INITIAL_F2L_CASES } from "@/data/f2lData";
 import { solveAllSixCrosses, type CrossColorResult } from "@/lib/crossSolver";
@@ -20,6 +20,7 @@ type IsolationMode = "cross_only" | "pair1_only" | "last_two_pairs" | "lsll";
 
 interface PhaseDrillPanelProps {
   active3x3Ao12Ms: number | null;
+  onOpenTutorial?: () => void;
 }
 
 const GHOST_PRESETS: { id: TargetProfileId | "my_ao12"; label: string; targetMs: number }[] = [
@@ -29,7 +30,10 @@ const GHOST_PRESETS: { id: TargetProfileId | "my_ao12"; label: string; targetMs:
   { id: "my_ao12", label: "Ghost Minha Ao12", targetMs: 10000 },
 ];
 
-export function PhaseDrillPanel({ active3x3Ao12Ms }: PhaseDrillPanelProps) {
+export function PhaseDrillPanel({
+  active3x3Ao12Ms,
+  onOpenTutorial,
+}: PhaseDrillPanelProps) {
   const [section, setSection] = useState<"isolation" | "wca_ghost">("isolation");
 
   // Phase Drill Isolation state
@@ -281,11 +285,25 @@ export function PhaseDrillPanel({ active3x3Ao12Ms }: PhaseDrillPanelProps) {
           </button>
         </div>
 
-        <span className="text-xs text-zinc-500">
-          {section === "isolation"
-            ? "Até 5x mais repetições úteis por minuto focando apenas uma fase"
-            : "Inspeção rígida WCA 15s (+2 / DNF) · Meta de consistência Semana 3: SD ≤ 0,45s"}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-zinc-500">
+            {section === "isolation"
+              ? "Até 5x mais repetições úteis por minuto focando apenas uma fase"
+              : "Inspeção rígida WCA 15s (+2 / DNF) · Meta de consistência Semana 3: SD ≤ 0,45s"}
+          </span>
+          {onOpenTutorial && (
+            <button
+              type="button"
+              onClick={onOpenTutorial}
+              aria-label="Tutorial de Phase Drills e Simulação WCA"
+              title="Como usar Phase Drills & WCA / Ghost"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-zinc-300 transition hover:border-amber-400/50 hover:text-amber-300"
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+              <span>?</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {section === "isolation" ? (

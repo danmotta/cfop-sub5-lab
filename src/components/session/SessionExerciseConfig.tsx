@@ -2,7 +2,7 @@
 
 import React from "react";
 import dynamic from "next/dynamic";
-import { BookOpen, Play, Zap } from "lucide-react";
+import { BookOpen, HelpCircle, Play, Zap } from "lucide-react";
 import type {
   DrillCategoryMeta,
   MemoFilter,
@@ -49,6 +49,7 @@ interface SessionExerciseConfigProps {
   onChangeDurationMinutes: (min: 5 | 8 | 10) => void;
   onStartSession: () => void;
   onTrainGrimoireNow: () => void;
+  onOpenTutorial?: () => void;
 }
 
 export const SessionExerciseConfig = React.memo(function SessionExerciseConfig({
@@ -76,6 +77,7 @@ export const SessionExerciseConfig = React.memo(function SessionExerciseConfig({
   onChangeDurationMinutes,
   onStartSession,
   onTrainGrimoireNow,
+  onOpenTutorial,
 }: SessionExerciseConfigProps) {
   return (
     <div className="space-y-5">
@@ -120,40 +122,54 @@ export const SessionExerciseConfig = React.memo(function SessionExerciseConfig({
       )}
 
       {/* Mode Pills inside Exercises */}
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => onChangeExerciseGroup("spec")}
-          className={`cursor-pointer rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
-            exerciseGroup === "spec"
-              ? "border-amber-400 bg-amber-400/15 text-amber-200"
-              : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200"
-          }`}
-        >
-          Protocolos Sub-10→Sub-5 (M1–M4 · C1–C3 · I1–I2)
-        </button>
-        <button
-          type="button"
-          onClick={() => onChangeExerciseGroup("f1_lab")}
-          className={`cursor-pointer rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
-            exerciseGroup === "f1_lab"
-              ? "border-violet-400 bg-violet-500/15 text-violet-200"
-              : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200"
-          }`}
-        >
-          F1 · Laboratório F2L &lt;6 Movs (Combinatório)
-        </button>
-        <button
-          type="button"
-          onClick={() => onChangeExerciseGroup("classic")}
-          className={`cursor-pointer rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
-            exerciseGroup === "classic"
-              ? "border-sky-400 bg-sky-400/15 text-sky-200"
-              : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200"
-          }`}
-        >
-          Modos Clássicos &amp; Grimório
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onChangeExerciseGroup("spec")}
+            className={`cursor-pointer rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+              exerciseGroup === "spec"
+                ? "border-amber-400 bg-amber-400/15 text-amber-200"
+                : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200"
+            }`}
+          >
+            Protocolos Sub-10→Sub-5 (M1–M4 · C1–C3 · I1–I2)
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeExerciseGroup("f1_lab")}
+            className={`cursor-pointer rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+              exerciseGroup === "f1_lab"
+                ? "border-violet-400 bg-violet-500/15 text-violet-200"
+                : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200"
+            }`}
+          >
+            F1 · Laboratório F2L &lt;6 Movs (Combinatório)
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeExerciseGroup("classic")}
+            className={`cursor-pointer rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+              exerciseGroup === "classic"
+                ? "border-sky-400 bg-sky-400/15 text-sky-200"
+                : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200"
+            }`}
+          >
+            Modos Clássicos &amp; Grimório
+          </button>
+        </div>
+        {onOpenTutorial && (
+          <button
+            type="button"
+            onClick={onOpenTutorial}
+            aria-label="Tutorial do módulo Exercícios"
+            title="Como usar os Exercícios Guiados"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900 px-2.5 py-2 text-xs font-semibold text-zinc-300 transition hover:border-amber-400/50 hover:text-amber-300"
+          >
+            <HelpCircle className="h-3.5 w-3.5" />
+            <span>?</span>
+          </button>
+        )}
       </div>
 
       {exerciseGroup === "f1_lab" ? (

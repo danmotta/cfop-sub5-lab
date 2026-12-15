@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Circle,
   Download,
+  HelpCircle,
   Play,
   RotateCcw,
   Timer,
@@ -35,6 +36,7 @@ interface CfopDiagnosticsPanelProps {
     category: DrillCategory,
     options?: { durationMinutes?: 5 | 8 | 10; suggestedBpm?: number; subTab?: "exercises" | "two_sided_pll" | "phase_drills" }
   ) => void;
+  onOpenTutorial?: () => void;
 }
 
 const SPLIT_STAGE_LABELS = [
@@ -51,6 +53,7 @@ export function CfopDiagnosticsPanel({
   onUpdateCurriculum,
   onToggleBlock,
   onLaunchExercise,
+  onOpenTutorial,
 }: CfopDiagnosticsPanelProps) {
   const [multiSplitOpen, setMultiSplitOpen] = useState(false);
   const [benchScramble, setBenchScramble] = useState("Gerando scramble WCA...");
@@ -243,26 +246,40 @@ export function CfopDiagnosticsPanel({
               · Reduzir STM (combinatória) ou elevar TPS contínuo sem pausas.
             </p>
           </div>
-          <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-900 p-1">
-            {KINEMATIC_PROFILES.map((prof) => {
-              const active = curriculum.targetProfile === prof.id;
-              return (
-                <button
-                  key={prof.id}
-                  type="button"
-                  onClick={() =>
-                    onUpdateCurriculum({ targetProfile: prof.id as TargetProfileId })
-                  }
-                  className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                    active
-                      ? "bg-amber-400 text-zinc-950"
-                      : "text-zinc-400 hover:text-zinc-100"
-                  }`}
-                >
-                  Meta {prof.label}
-                </button>
-              );
-            })}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-900 p-1">
+              {KINEMATIC_PROFILES.map((prof) => {
+                const active = curriculum.targetProfile === prof.id;
+                return (
+                  <button
+                    key={prof.id}
+                    type="button"
+                    onClick={() =>
+                      onUpdateCurriculum({ targetProfile: prof.id as TargetProfileId })
+                    }
+                    className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                      active
+                        ? "bg-amber-400 text-zinc-950"
+                        : "text-zinc-400 hover:text-zinc-100"
+                    }`}
+                  >
+                    Meta {prof.label}
+                  </button>
+                );
+              })}
+            </div>
+            {onOpenTutorial && (
+              <button
+                type="button"
+                onClick={onOpenTutorial}
+                aria-label="Tutorial do módulo Diagnóstico e Plano"
+                title="Como usar Diagnóstico & Plano"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900 px-2.5 py-2 text-xs font-semibold text-zinc-300 transition hover:border-amber-400/50 hover:text-amber-300"
+              >
+                <HelpCircle className="h-3.5 w-3.5" />
+                <span>?</span>
+              </button>
+            )}
           </div>
         </div>
 

@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  HelpCircle,
   Pause,
   Play,
   RotateCcw,
@@ -88,7 +89,11 @@ function ReconNetSvg({ faces }: { faces: Cube3x3Faces }) {
   );
 }
 
-export function ReconStudio() {
+interface ReconStudioProps {
+  onOpenTutorial?: () => void;
+}
+
+export function ReconStudio({ onOpenTutorial }: ReconStudioProps) {
   const [selectedId, setSelectedId] = useState(ELITE_RECONSTRUCTIONS[0].id);
   const [stepIndex, setStepIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -199,7 +204,7 @@ export function ReconStudio() {
             </h2>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {ELITE_RECONSTRUCTIONS.map((r) => {
               const active = r.id === recon.id;
               const metrics = reconMetricsById.get(r.id);
@@ -235,6 +240,18 @@ export function ReconStudio() {
                 </button>
               );
             })}
+            {onOpenTutorial && (
+              <button
+                type="button"
+                onClick={onOpenTutorial}
+                aria-label="Tutorial do Recon Studio"
+                title="Como usar o Recon Studio"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900 px-2.5 py-2 text-xs font-semibold text-zinc-300 transition hover:border-amber-400/50 hover:text-amber-300"
+              >
+                <HelpCircle className="h-3.5 w-3.5" />
+                <span>?</span>
+              </button>
+            )}
           </div>
         </div>
 
