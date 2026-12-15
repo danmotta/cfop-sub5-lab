@@ -1,6 +1,6 @@
 import type { SessionSubTab } from "@/components/SessionTab";
 
-export type SessionTutorialSectionId = "overview" | SessionSubTab;
+export type SessionTutorialSectionId = "overview" | "method" | SessionSubTab;
 
 export interface TutorialHighlight {
   badge: string;
@@ -82,6 +82,69 @@ export const SESSION_TUTORIAL_SECTIONS: SessionTutorialSection[] = [
       "Você pode clicar no ícone '?' dentro de qualquer módulo para abrir o tutorial já na seção correspondente.",
       "Blocos curtos de 8 minutos com alta concentração geram mais evolução do que 1 hora de solves no piloto automático.",
       "Ao finalizar um bloco de Exercícios, sempre salve a sessão no resumo final para acompanhar seu histórico na aba Histórico.",
+    ],
+  },
+  {
+    id: "method",
+    navLabel: "Método Sub-10 → Sub-5",
+    badge: "Metodologia de Treino",
+    title: "O Método Para Baixar Seus Tempos (Sub-10 → Sub-5)",
+    subtitle:
+      "Entenda de forma simples por que apenas fazer solves no timer não resolve pausas, e como usar o roteiro diário em 3 blocos para evoluir de verdade.",
+    whenToUse:
+      "Leia esta guia antes de montar sua rotina semanal ou quando quiser entender qual trilha escolher e como saber a hora certa de subir de nível.",
+    steps: [
+      {
+        title: "1. A fórmula do tempo: Menos giros ou giros mais rápidos",
+        detail:
+          "Seu tempo final depende de duas coisas: quantos movimentos você faz (STM) e quantos giros por segundo sua mão consegue manter sem parar (TPS). Por isso existem dois caminhos igualmente fortes: fazer soluções bem curtas e inteligentes (estilo Tymon) ou girar muito rápido sem nenhuma pausa entre os pares (estilo Max Park e Yiheng Wang).",
+      },
+      {
+        title: "2. Pare de correr no F2L: evolua seu olhar em 3 estágios",
+        detail:
+          "No começo, você termina um par, para tudo e procura o próximo (Estágio 1). Depois, você aprende a olhar para as próximas peças enquanto sua mão já está encaixando o par atual (Estágio 2). No nível avançado, você já prevê onde o próximo par vai cair antes mesmo de terminar o anterior (Estágio 3).",
+      },
+      {
+        title: "3. Use os 15 segundos de inspeção em 4 degraus",
+        detail:
+          "Degrau 1: planejar só a Cruz. Degrau 2: planejar a Cruz e achar 1 peça do 1º par. Degrau 3 (Cross+1): saber de cor a Cruz e o 1º par inteiro antes de soltar o cubo. Degrau 4 (Elite): juntar a Cruz com 1 ou 2 pares já na inspeção.",
+      },
+      {
+        title: "4. Siga o roteiro diário em 3 blocos (Treino de Hoje)",
+        detail:
+          "No topo da aba Exercícios, o card 'Treino Recomendado de Hoje' monta seu dia automaticamente: (1) Aquecimento de 5 min para soltar os dedos ou o ritmo; (2) 8 min atacando exatamente a fase em que você mais perde tempo nos Splits; (3) 8 a 10 min no foco da sua semana atual.",
+      },
+    ],
+    highlightsTitle: "Quando você está pronto para avançar? (Metas Claras)",
+    highlights: [
+      {
+        badge: "M1 · Dedos",
+        title: "Giros duplos (U2 / D2) < 0,18s",
+        description:
+          "Sem levantar os polegares da frente do cubo. Se a pegada escorregar, treine mais 5 min antes de acelerar.",
+      },
+      {
+        badge: "C2 · Ritmo",
+        title: "Subir o metrônomo aos poucos",
+        description:
+          "Só passe de 105 BPM para 165 BPM (e depois 225 BPM) quando conseguir fazer o F2L inteiro sem nenhuma pausa fora da batida.",
+      },
+      {
+        badge: "C3 · Fluidez",
+        title: "20 solves seguidas sem travar",
+        description:
+          "Gire a 50%–60% da sua velocidade máxima. Se não houver nenhuma parada maior que 0,20s por 20 vezes seguidas, seu olho já está acompanhando.",
+      },
+      {
+        badge: "C4 & I1 · Visão",
+        title: "2-Sided PLL < 0,40s · Cross+1 < 12s",
+        description:
+          "Reconheça a PLL olhando só 2 lados em menos de 400 ms e reduza o planejamento do Cross+1 até caber na inspeção oficial de 15s.",
+      },
+    ],
+    tips: [
+      "Semana 1 é para limpar movimentos e zerar pausas (não se preocupe se o tempo subir um pouco). Semana 2 é para acelerar com ritmo. Semana 3 é para testar tudo em formato de campeonato (Ao5/Ao12).",
+      "Sempre que sentir que está travando muito no F2L, diminua a velocidade no Metrônomo (60–105 BPM) em vez de tentar girar mais rápido.",
     ],
   },
   {

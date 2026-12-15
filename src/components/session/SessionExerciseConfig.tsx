@@ -4,6 +4,11 @@ import React from "react";
 import dynamic from "next/dynamic";
 import { BookOpen, HelpCircle, Play, Zap } from "lucide-react";
 import type {
+  DailyPrescription,
+  DailyPrescriptionBlock,
+} from "@/lib/dailyPrescription";
+import { DailyPrescriptionCard } from "./DailyPrescriptionCard";
+import type {
   DrillCategoryMeta,
   MemoFilter,
   TpsPoolFilter,
@@ -49,6 +54,9 @@ interface SessionExerciseConfigProps {
   onChangeDurationMinutes: (min: 5 | 8 | 10) => void;
   onStartSession: () => void;
   onTrainGrimoireNow: () => void;
+  dailyPrescription: DailyPrescription;
+  onLaunchPrescriptionBlock: (block: DailyPrescriptionBlock) => void;
+  onOpenMethodGuide: () => void;
   onOpenTutorial?: () => void;
 }
 
@@ -77,10 +85,18 @@ export const SessionExerciseConfig = React.memo(function SessionExerciseConfig({
   onChangeDurationMinutes,
   onStartSession,
   onTrainGrimoireNow,
+  dailyPrescription,
+  onLaunchPrescriptionBlock,
+  onOpenMethodGuide,
   onOpenTutorial,
 }: SessionExerciseConfigProps) {
   return (
     <div className="space-y-5">
+      <DailyPrescriptionCard
+        prescription={dailyPrescription}
+        onLaunchBlock={onLaunchPrescriptionBlock}
+        onOpenMethodGuide={onOpenMethodGuide}
+      />
       {/* Active Grimório Drill Banner */}
       {grimoireDrillTarget && grimoireDrillTarget.cases.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-400/40 bg-emerald-500/10 p-4">

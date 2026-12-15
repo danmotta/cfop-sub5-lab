@@ -11,6 +11,10 @@ import {
   type TpsPoolFilter,
 } from "@/data/drillsData";
 import type { SessionTutorialSectionId } from "@/data/sessionTutorialData";
+import {
+  buildDailyPrescription,
+  type DailyPrescriptionBlock,
+} from "@/lib/dailyPrescription";
 import type { MetronomeController } from "@/hooks/useMetronome";
 import { solveAllSixCrosses } from "@/lib/crossSolver";
 import { findLegacyCaseIdForScdb } from "@/lib/speedcubedbCatalog";
@@ -657,6 +661,31 @@ export function SessionTab({
     []
   );
 
+  const dailyPrescription = useMemo(
+    () => buildDailyPrescription(trainingCurriculum, twoSidedPllStats),
+    [trainingCurriculum, twoSidedPllStats]
+  );
+
+  const handleLaunchPrescriptionBlock = useCallback(
+    (block: DailyPrescriptionBlock) => {
+      if (block.suggestedBpm) {
+        onUpdateMetronome({ bpm: block.suggestedBpm });
+      }
+      setDurationMinutes(block.durationMinutes);
+      const { subTab: targetSubTab, category, exerciseGroup: nextGroup } =
+        block.action;
+      if (targetSubTab !== "exercises") {
+        setSubTab(targetSubTab);
+        return;
+      }
+      setSubTab("exercises");
+      if (nextGroup) setExerciseGroup(nextGroup);
+      if (category) setSelectedCategory(category);
+      setPhase("config");
+    },
+    [onUpdateMetronome]
+  );
+
   // =========================================================
   // RENDER ROOT WITH 5 SUB-TABS + DOCKABLE METRONOME
   // =========================================================
@@ -797,6 +826,9 @@ export function SessionTab({
             setSelectedCategory("scdb_set_drill");
             handleStartSession();
           }}
+          dailyPrescription={dailyPrescription}
+          onLaunchPrescriptionBlock={handleLaunchPrescriptionBlock}
+          onOpenMethodGuide={() => openTutorial("method")}
           onOpenTutorial={() => openTutorial("exercises")}
         />
       )}

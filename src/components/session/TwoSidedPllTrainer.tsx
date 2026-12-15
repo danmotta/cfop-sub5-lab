@@ -260,7 +260,9 @@ export function TwoSidedPllTrainer({
           )
         : 0;
     const acc = totalAttempts > 0 ? Math.round((totalCorrect / totalAttempts) * 100) : 0;
-    return { totalAttempts, acc, weightedAvg };
+    const masteryAchieved =
+      totalAttempts >= 21 && weightedAvg > 0 && weightedAvg <= 400 && acc >= 90;
+    return { totalAttempts, acc, weightedAvg, masteryAchieved };
   }, [stats]);
 
   const rankedStats = useMemo(() => {
@@ -277,10 +279,18 @@ export function TwoSidedPllTrainer({
       <section className="rounded-2xl border border-zinc-800/90 bg-zinc-950/80 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
-              <Target className="h-3 w-3" />
-              Exercício C4 · Meta Sub-5: &lt; 0,40s (400 ms)
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+                <Target className="h-3 w-3" />
+                Exercício C4 · Meta Sub-5: &lt; 0,40s (400 ms)
+              </span>
+              {summary.masteryAchieved && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-300">
+                  <CheckCircle2 className="h-3 w-3" />
+                  Meta atingida ({summary.weightedAvg} ms · {summary.acc}%)
+                </span>
+              )}
+            </div>
             <h2 className="mt-1 text-base font-bold text-zinc-100">
               Reconhecimento PLL em Duas Faces (2-Sided PLL)
             </h2>
