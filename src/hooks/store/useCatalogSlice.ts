@@ -468,6 +468,38 @@ export function useCatalogSlice() {
     [resetCaseStats]
   );
 
+  const batchUpdateScdbStatus = useCallback(
+    (
+      updates: Array<{
+        caseId: string;
+        status: CaseStatus;
+        legacyCaseId?: string | null;
+      }>
+    ) => {
+      if (updates.length === 0) return;
+      setScdbOverrides((prev) => {
+        const next = { ...prev };
+        for (const u of updates) {
+          next[u.caseId] = { ...(next[u.caseId] ?? {}), status: u.status };
+        }
+        return next;
+      });
+      const legacyMap = new Map<string, CaseStatus>();
+      for (const u of updates) {
+        if (u.legacyCaseId) legacyMap.set(u.legacyCaseId, u.status);
+      }
+      if (legacyMap.size > 0) {
+        setCases((prev) =>
+          prev.map((c) => {
+            const nextStatus = legacyMap.get(c.id);
+            return nextStatus ? { ...c, status: nextStatus } : c;
+          })
+        );
+      }
+    },
+    []
+  );
+
   return {
     cases,
     setCases,
@@ -493,6 +525,7 @@ export function useCatalogSlice() {
     deleteF2lVariant,
     resetF2lCaseStats,
     updateScdbCaseOverride,
+    batchUpdateScdbStatus,
     addScdbCustomVariant,
     deleteScdbCustomVariant,
     recordScdbCaseAttempt,

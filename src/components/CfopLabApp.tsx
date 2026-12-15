@@ -27,6 +27,7 @@ import type {
   TimerSession,
 } from "@/types/cfop";
 import type { CsTimerParsedSession } from "@/lib/cstimerImport";
+import { PENDING_GRIMOIRE_DRILL_KEY } from "./GrimoireModelPageClient";
 import { TimerTab } from "./TimerTab";
 
 function TabSkeleton() {
@@ -100,6 +101,7 @@ export function CfopLabApp() {
     addF2lVariant,
     deleteF2lVariant,
     updateScdbCaseOverride,
+    batchUpdateScdbStatus,
     addScdbCustomVariant,
     deleteScdbCustomVariant,
     recordScdbCaseAttempt,
@@ -128,7 +130,19 @@ export function CfopLabApp() {
 
   const metronome = useMetronome(metronomeSettings, updateMetronomeSettings);
 
-  const [activeTab, setActiveTab] = useState<ActiveTab>("timer");
+  const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
+    if (typeof window === "undefined") return "timer";
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    if (
+      tab === "grimoire" ||
+      tab === "f2l" ||
+      tab === "session" ||
+      tab === "history"
+    ) {
+      return tab;
+    }
+    return "timer";
+  });
   const [drawerCaseId, setDrawerCaseId] = useState<string | null>(null);
   const [drawerScdbCase, setDrawerScdbCase] = useState<ScdbCase | null>(null);
   const [f2lDrawerCaseId, setF2lDrawerCaseId] = useState<string | null>(null);
@@ -139,7 +153,17 @@ export function CfopLabApp() {
     DrillCategory | undefined
   >(undefined);
   const [grimoireDrillTarget, setGrimoireDrillTarget] =
-    useState<GrimoireDrillTarget | null>(null);
+    useState<GrimoireDrillTarget | null>(() => {
+      if (typeof window === "undefined") return null;
+      try {
+        const raw = window.sessionStorage.getItem(PENDING_GRIMOIRE_DRILL_KEY);
+        if (!raw) return null;
+        window.sessionStorage.removeItem(PENDING_GRIMOIRE_DRILL_KEY);
+        return JSON.parse(raw) as GrimoireDrillTarget;
+      } catch {
+        return null;
+      }
+    });
   const [toast, setToast] = useState<{
     type: "ok" | "error";
     text: string;
@@ -442,6 +466,8 @@ export function CfopLabApp() {
                 onSetScdbStatus={(caseId, status, legacyId) =>
                   updateScdbCaseOverride(caseId, { status }, legacyId)
                 }
+                onBatchSetScdbStatus={batchUpdateScdbStatus}
+                onUpdateScdbOverride={updateScdbCaseOverride}
                 onSelectCase={(c) => setDrawerCaseId(c.id)}
                 onSelectScdbCase={(c) => setDrawerScdbCase(c)}
                 onOpenNewAlgModal={(puzzle) => {
