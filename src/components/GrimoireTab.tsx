@@ -1,17 +1,23 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
+  AlertTriangle,
   Check,
   Copy,
-  Database,
+  ExternalLink,
+  LayoutGrid,
+  List,
   Loader2,
   Play,
   Plus,
+  RotateCcw,
   Search,
   SlidersHorizontal,
   Timer,
   X,
+  Zap,
 } from "lucide-react";
 import { formatTimeMs } from "@/lib/cubeUtils";
 import {
@@ -21,6 +27,12 @@ import {
   isCatalogPuzzleId,
   resolveCasePuzzle,
 } from "@/lib/customPuzzleUtils";
+import {
+  buildGrimoireStructure,
+  getPresetForModelSet,
+  modelIdToSlug,
+  type GrimoireGroup,
+} from "@/lib/grimoireStructure";
 import {
   fetchScdbManifest,
   fetchScdbSet,
@@ -38,10 +50,13 @@ import type {
   ScdbSetData,
 } from "@/types/cfop";
 import { CaseDiagram } from "./CaseDiagram";
-import { ScdbCaseCard } from "./grimoire/ScdbCaseCard";
-import { STATUS_CONFIG, StatusPills } from "./StatusPill";
+import { GrimoireCaseRow } from "./grimoire/GrimoireCaseRow";
+import { GrimoireGroupCard } from "./grimoire/GrimoireGroupCard";
+import { GrimoireGroupModal } from "./grimoire/GrimoireGroupModal";
+import { MultiPuzzleDiagram } from "./MultiPuzzleDiagram";
+import { StatusPills } from "./StatusPill";
 
-interface GrimoireTabProps {
+export interface GrimoireTabProps {
   cases: CfopCase[];
   scdbOverrides: Record<string, ScdbCaseOverride>;
   onSetStatus: (caseId: string, status: CaseStatus) => void;
@@ -50,36 +65,100 @@ interface GrimoireTabProps {
     status: CaseStatus,
     legacyCaseId?: string | null
   ) => void;
+  onBatchSetScdbStatus?: (
+    updates: Array<{
+      caseId: string;
+      status: CaseStatus;
+      legacyCaseId?: string | null;
+    }>
+  ) => void;
+  onUpdateScdbOverride?: (
+    caseId: string,
+    patch: Partial<ScdbCaseOverride>,
+    legacyCaseId?: string | null
+  ) => void;
   onSelectCase: (cfopCase: CfopCase) => void;
   onSelectScdbCase: (scdbCase: ScdbCase) => void;
   onOpenNewAlgModal: (initialPuzzle?: CustomPuzzleId) => void;
   onTrainSet: (target: GrimoireDrillTarget) => void;
+  initialModel?: string;
+  initialSetId?: string;
+  dedicatedPageMode?: boolean;
 }
 
 type StatusFilter = "ALL" | CaseStatus;
-type CaseSortMode = "default" | "study";
 const CUSTOM_MODEL_ID = "__CUSTOM__";
 const CUSTOM_SET_ID = "__CUSTOM_SET__";
 const PAGE_SIZE = 60;
-const SORT_PREF_KEY = "cfop-sub5-grimoire-sort-v1";
 
-// Ordem de estudo: Aprendendo → Revisando → Não iniciado → Dominado
-const STUDY_ORDER: Record<CaseStatus, number> = {
-  aprendendo: 0,
-  revisando: 1,
-  nao_iniciado: 2,
-  dominado: 3,
-};
-
-function sortByStudyOrder<T>(items: T[], getStatus: (item: T) => CaseStatus): T[] {
-  return items
-    .map((item, idx) => ({ item, idx }))
-    .sort(
-      (a, b) =>
-        STUDY_ORDER[getStatus(a.item)] - STUDY_ORDER[getStatus(b.item)] ||
-        a.idx - b.idx
-    )
-    .map((x) => x.item);
+function PuzzleBadgeSvg({ modelId }: { modelId: string }) {
+  if (modelId === "Megaminx") {
+    return (
+      <svg viewBox="0 0 100 100" className="h-8 w-8">
+        <polygon
+          points="50,4 77,13 94,36 94,64 77,87 50,96 23,87 6,64 6,36 23,13"
+          fill="#232629"
+          stroke="#94a3b8"
+          strokeWidth="3"
+        />
+        <polygon
+          points="50,24 74,41 65,69 35,69 26,41"
+          fill="#e2e8f0"
+          stroke="#181a1c"
+          strokeWidth="2.5"
+        />
+        <polygon points="50,4 77,13 74,41 50,24" fill="#ef4444" stroke="#181a1c" strokeWidth="2" />
+        <polygon points="77,13 94,36 94,64 74,41" fill="#3b82f6" stroke="#181a1c" strokeWidth="2" />
+        <polygon points="94,64 77,87 50,96 65,69 74,41" fill="#facc15" stroke="#181a1c" strokeWidth="2" />
+        <polygon points="50,96 23,87 6,64 35,69 65,69" fill="#22c55e" stroke="#181a1c" strokeWidth="2" />
+        <polygon points="6,64 6,36 23,13 50,4 50,24 26,41 35,69" fill="#a855f7" stroke="#181a1c" strokeWidth="2" />
+      </svg>
+    );
+  }
+  if (modelId === "Pyraminx") {
+    return (
+      <svg viewBox="0 0 100 100" className="h-8 w-8">
+        <polygon points="50,10 90,85 10,85" fill="#22c55e" stroke="#09090b" strokeWidth="4" strokeLinejoin="round" />
+        <polygon points="50,10 90,85 50,62" fill="#3b82f6" stroke="#09090b" strokeWidth="3" strokeLinejoin="round" />
+        <polygon points="50,10 10,85 50,62" fill="#ef4444" stroke="#09090b" strokeWidth="3" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (modelId === "SQ1") {
+    return (
+      <svg viewBox="0 0 100 100" className="h-8 w-8">
+        <rect x="14" y="14" width="72" height="72" rx="10" fill="#facc15" stroke="#09090b" strokeWidth="4" />
+        <line x1="14" y1="50" x2="86" y2="50" stroke="#09090b" strokeWidth="4" />
+        <line x1="38" y1="14" x2="62" y2="86" stroke="#09090b" strokeWidth="4" />
+      </svg>
+    );
+  }
+  if (modelId === "Skewb") {
+    return (
+      <svg viewBox="0 0 100 100" className="h-8 w-8">
+        <rect x="14" y="14" width="72" height="72" rx="12" fill="#facc15" stroke="#09090b" strokeWidth="4" />
+        <polygon points="50,14 86,50 50,86 14,50" fill="#3b82f6" stroke="#09090b" strokeWidth="4" />
+      </svg>
+    );
+  }
+  // NxN (2x2..5x5) or Custom
+  const n = modelId === "2x2" ? 2 : modelId === "4x4" ? 4 : modelId === "5x5" ? 5 : 3;
+  const cells = n * n;
+  return (
+    <div
+      className="grid h-8 w-8 gap-0.5 rounded-md bg-zinc-950 p-1"
+      style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}
+    >
+      {Array.from({ length: cells }).map((_, i) => (
+        <span
+          key={i}
+          className={`rounded-[2px] ${
+            i % 3 === 0 ? "bg-amber-400" : i % 2 === 0 ? "bg-emerald-400" : "bg-sky-400"
+          }`}
+        />
+      ))}
+    </div>
+  );
 }
 
 export function GrimoireTab({
@@ -87,45 +166,39 @@ export function GrimoireTab({
   scdbOverrides,
   onSetStatus,
   onSetScdbStatus,
+  onBatchSetScdbStatus,
+  onUpdateScdbOverride,
   onSelectCase,
   onSelectScdbCase,
   onOpenNewAlgModal,
   onTrainSet,
+  initialModel,
+  initialSetId,
+  dedicatedPageMode = false,
 }: GrimoireTabProps) {
   const [manifest, setManifest] = useState<ScdbManifest | null>(null);
   const [manifestError, setManifestError] = useState<string | null>(null);
 
-  const [selectedModel, setSelectedModel] = useState<string>("3x3");
-  const [selectedSetId, setSelectedSetId] = useState<string>("OLL");
+  const [selectedModel, setSelectedModel] = useState<string>(
+    initialModel ?? "3x3"
+  );
+  const [selectedSetId, setSelectedSetId] = useState<string>(
+    initialSetId ?? (initialModel === "Megaminx" ? "MegaminxPLL" : "OLL")
+  );
   const [activeSetData, setActiveSetData] = useState<ScdbSetData | null>(null);
   const [loadedSetKey, setLoadedSetKey] = useState<string | null>(null);
   const [setError, setSetError] = useState<string | null>(null);
 
-  const [subgroupFilter, setSubgroupFilter] = useState<string>("ALL");
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [customPuzzleFilter, setCustomPuzzleFilter] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const [flatView, setFlatView] = useState(false);
   const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [sortMode, setSortMode] = useState<CaseSortMode>(() => {
-    if (typeof window === "undefined") return "default";
-    try {
-      const saved = window.localStorage.getItem(SORT_PREF_KEY);
-      return saved === "study" || saved === "default" ? saved : "default";
-    } catch {
-      return "default";
-    }
-  });
 
-  const handleSortModeChange = (mode: CaseSortMode) => {
-    setSortMode(mode);
-    setVisibleLimit(PAGE_SIZE);
-    try {
-      window.localStorage.setItem(SORT_PREF_KEY, mode);
-    } catch {
-      // ignore
-    }
-  };
+  const [activeGroupId, setActiveGroupId] = useState<string | null>(null);
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
 
   const legacyCasesById = useMemo(() => {
     const map = new Map<string, CfopCase>();
@@ -153,11 +226,11 @@ export function GrimoireTab({
     const seen = new Map<string, { id: string; label: string; count: number }>();
     for (const c of customCases) {
       const p = resolveCasePuzzle(c);
-      const key = p === "OTHER" && c.customPuzzleName ? `OTHER:${c.customPuzzleName}` : p;
+      const key =
+        p === "OTHER" && c.customPuzzleName ? `OTHER:${c.customPuzzleName}` : p;
       const existing = seen.get(key);
-      if (existing) {
-        existing.count += 1;
-      } else {
+      if (existing) existing.count += 1;
+      else {
         seen.set(key, {
           id: key,
           label: getPuzzleDisplayName(p, c.customPuzzleName),
@@ -187,10 +260,13 @@ export function GrimoireTab({
     };
   }, []);
 
-  // Ensure valid default set when switching model
   const activeModelMeta = useMemo(() => {
     if (!manifest || selectedModel === CUSTOM_MODEL_ID) return null;
-    return manifest.models.find((m) => m.id === selectedModel) ?? manifest.models[0] ?? null;
+    return (
+      manifest.models.find((m) => m.id === selectedModel) ??
+      manifest.models[0] ??
+      null
+    );
   }, [manifest, selectedModel]);
 
   const effectiveSetId = useMemo(() => {
@@ -224,9 +300,7 @@ export function GrimoireTab({
     (!currentSetKey || loadedSetKey !== currentSetKey);
 
   useEffect(() => {
-    if (isViewingCustomView || !activeModelMeta || !effectiveSetId) {
-      return;
-    }
+    if (isViewingCustomView || !activeModelMeta || !effectiveSetId) return;
     const targetKey = `${activeModelMeta.id}:${effectiveSetId}`;
     let cancelled = false;
     fetchScdbSet(activeModelMeta.id, effectiveSetId)
@@ -251,18 +325,44 @@ export function GrimoireTab({
     };
   }, [isViewingCustomView, effectiveSetId, activeModelMeta]);
 
-  const resolvedScdbItems = useMemo(() => {
-    if (!activeSetData || isViewingCustomView) return [];
-    return activeSetData.cases.map((scdbCase) => {
+  // Build Reference Structure (Categories + Groups) for active SpeedCubeDB set
+  const { categories, groups } = useMemo(
+    () =>
+      buildGrimoireStructure(
+        activeModelMeta?.id ?? selectedModel,
+        isViewingCustomView ? null : activeSetData
+      ),
+    [activeModelMeta, selectedModel, isViewingCustomView, activeSetData]
+  );
+
+  // Map each scdbCase by ID to its resolved state
+  const resolvedByCaseId = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        scdbCase: ScdbCase;
+        legacyId: string | null;
+        resolved: ReturnType<typeof resolveScdbCaseState>;
+      }
+    >();
+    if (!activeSetData || isViewingCustomView) return map;
+    for (const scdbCase of activeSetData.cases) {
       const legacyId = findLegacyCaseIdForScdb(scdbCase);
       const resolved = resolveScdbCaseState(
         scdbCase,
         scdbOverrides,
         legacyCasesById
       );
-      return { scdbCase, legacyId, resolved };
-    });
+      map.set(scdbCase.id, { scdbCase, legacyId, resolved });
+    }
+    return map;
   }, [activeSetData, isViewingCustomView, scdbOverrides, legacyCasesById]);
+
+  const getScdbStatus = useCallback(
+    (c: ScdbCase): CaseStatus =>
+      resolvedByCaseId.get(c.id)?.resolved.status ?? "nao_iniciado",
+    [resolvedByCaseId]
+  );
 
   const setStats = useMemo(() => {
     const counts: Record<StatusFilter, number> = {
@@ -277,62 +377,64 @@ export function GrimoireTab({
       for (const c of activeCustomSource) counts[c.status] += 1;
       return counts;
     }
-    counts.ALL = resolvedScdbItems.length;
-    for (const item of resolvedScdbItems) {
+    counts.ALL = resolvedByCaseId.size;
+    for (const item of resolvedByCaseId.values()) {
       counts[item.resolved.status] += 1;
     }
     return counts;
-  }, [isViewingCustomView, activeCustomSource, resolvedScdbItems]);
+  }, [isViewingCustomView, activeCustomSource, resolvedByCaseId]);
 
-  const availableSubgroups = useMemo(() => {
-    if (isViewingCustomView) {
-      return [...new Set(activeCustomSource.map((c) => c.category).filter(Boolean))];
-    }
-    return activeSetData?.subgroups ?? [];
-  }, [isViewingCustomView, activeCustomSource, activeSetData]);
+  // Filtered groups for 4-column grid
+  const filteredGroups = useMemo(() => {
+    if (!selectedCategory) return groups;
+    return groups.filter((g) => g.category === selectedCategory);
+  }, [groups, selectedCategory]);
 
+  // Filtered cases for Flat / Expanded view and "Treinar este conjunto"
   const filteredScdbItems = useMemo(() => {
     if (isViewingCustomView) return [];
     const q = searchQuery.trim().toLowerCase();
-    const filtered = resolvedScdbItems.filter(({ scdbCase, resolved }) => {
-      if (statusFilter !== "ALL" && resolved.status !== statusFilter) return false;
-      if (subgroupFilter !== "ALL" && scdbCase.subgroup !== subgroupFilter) {
-        return false;
+    const allowedIds = selectedCategory
+      ? new Set(filteredGroups.flatMap((g) => g.cases.map((c) => c.id)))
+      : null;
+
+    const result = [];
+    for (const item of resolvedByCaseId.values()) {
+      if (allowedIds && !allowedIds.has(item.scdbCase.id)) continue;
+      if (statusFilter !== "ALL" && item.resolved.status !== statusFilter) {
+        continue;
       }
       if (q) {
-        const altText = scdbCase.orientations
+        const altText = item.scdbCase.orientations
           .flatMap((o) => o.algs)
           .join(" ");
         const hay =
-          `${scdbCase.code} ${scdbCase.subgroup} ${resolved.selectedAlg} ${resolved.notes} ${altText}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+          `${item.scdbCase.code} ${item.scdbCase.subgroup} ${item.resolved.selectedAlg} ${item.resolved.notes} ${altText}`.toLowerCase();
+        if (!hay.includes(q)) continue;
       }
-      return true;
-    });
-    return sortMode === "study"
-      ? sortByStudyOrder(filtered, (i) => i.resolved.status)
-      : filtered;
+      result.push(item);
+    }
+    return result;
   }, [
     isViewingCustomView,
-    resolvedScdbItems,
+    resolvedByCaseId,
+    selectedCategory,
+    filteredGroups,
     statusFilter,
-    subgroupFilter,
     searchQuery,
-    sortMode,
   ]);
 
   const filteredCustomCases = useMemo(() => {
     if (!isViewingCustomView) return [];
     const q = searchQuery.trim().toLowerCase();
-    const filtered = activeCustomSource.filter((c) => {
+    return activeCustomSource.filter((c) => {
       if (statusFilter !== "ALL" && c.status !== statusFilter) return false;
-      if (subgroupFilter !== "ALL" && c.category !== subgroupFilter) {
-        return false;
-      }
       if (selectedModel === CUSTOM_MODEL_ID && customPuzzleFilter !== "ALL") {
         const p = resolveCasePuzzle(c);
         const key =
-          p === "OTHER" && c.customPuzzleName ? `OTHER:${c.customPuzzleName}` : p;
+          p === "OTHER" && c.customPuzzleName
+            ? `OTHER:${c.customPuzzleName}`
+            : p;
         if (key !== customPuzzleFilter) return false;
       }
       if (q) {
@@ -344,53 +446,41 @@ export function GrimoireTab({
       }
       return true;
     });
-    return sortMode === "study"
-      ? sortByStudyOrder(filtered, (c) => c.status)
-      : filtered;
   }, [
     isViewingCustomView,
     activeCustomSource,
     selectedModel,
     customPuzzleFilter,
     statusFilter,
-    subgroupFilter,
     searchQuery,
-    sortMode,
   ]);
 
   const handleModelSwitch = (modelId: string) => {
     setSelectedModel(modelId);
-    setSubgroupFilter("ALL");
+    setSelectedCategory(null);
     setCustomPuzzleFilter("ALL");
     setStatusFilter("ALL");
     setSearchQuery("");
+    setActiveGroupId(null);
     setVisibleLimit(PAGE_SIZE);
     if (modelId !== CUSTOM_MODEL_ID && manifest) {
       const m = manifest.models.find((x) => x.id === modelId);
       if (m && m.sets.length > 0) {
-        setSelectedSetId(m.sets[0].id);
+        setSelectedSetId(
+          modelId === "Megaminx" &&
+            m.sets.some((s) => s.id === "MegaminxPLL")
+            ? "MegaminxPLL"
+            : m.sets[0].id
+        );
       }
     }
-  };
-
-  const getSuggestedNewAlgPuzzle = (): CustomPuzzleId => {
-    if (selectedModel !== CUSTOM_MODEL_ID && isCatalogPuzzleId(selectedModel)) {
-      return selectedModel;
-    }
-    if (selectedModel === CUSTOM_MODEL_ID && customPuzzleFilter !== "ALL") {
-      if (customPuzzleFilter.startsWith("OTHER:")) return "OTHER";
-      if (isCatalogPuzzleId(customPuzzleFilter)) return customPuzzleFilter;
-      if (customPuzzleFilter === "6x6" || customPuzzleFilter === "7x7") {
-        return customPuzzleFilter;
-      }
-    }
-    return "3x3";
   };
 
   const handleSetSwitch = (setId: string) => {
     setSelectedSetId(setId);
-    setSubgroupFilter("ALL");
+    setSelectedCategory(null);
     setStatusFilter("ALL");
+    setActiveGroupId(null);
     setVisibleLimit(PAGE_SIZE);
   };
 
@@ -408,90 +498,291 @@ export function GrimoireTab({
     []
   );
 
+  const handleToggleGroupLearned = useCallback(
+    (group: GrimoireGroup) => {
+      const allLearned = group.cases.every(
+        (c) => getScdbStatus(c) === "dominado"
+      );
+      const nextStatus: CaseStatus = allLearned ? "nao_iniciado" : "dominado";
+      const updates = group.cases.map((c) => ({
+        caseId: c.id,
+        status: nextStatus,
+        legacyCaseId: findLegacyCaseIdForScdb(c),
+      }));
+      if (onBatchSetScdbStatus) {
+        onBatchSetScdbStatus(updates);
+      } else {
+        for (const u of updates) {
+          onSetScdbStatus(u.caseId, u.status, u.legacyCaseId);
+        }
+      }
+    },
+    [getScdbStatus, onBatchSetScdbStatus, onSetScdbStatus]
+  );
+
+  const activePreset = useMemo(() => {
+    if (isViewingCustomView || !activeModelMeta) return null;
+    return getPresetForModelSet(activeModelMeta.id, effectiveSetId);
+  }, [isViewingCustomView, activeModelMeta, effectiveSetId]);
+
+  const handleApplyPreset = () => {
+    if (!activePreset || !activeSetData) return;
+    const updates = activeSetData.cases
+      .filter((c) => activePreset.matchesCase(c))
+      .map((c) => ({
+        caseId: c.id,
+        status: "dominado" as CaseStatus,
+        legacyCaseId: findLegacyCaseIdForScdb(c),
+      }));
+    if (onBatchSetScdbStatus) {
+      onBatchSetScdbStatus(updates);
+    } else {
+      for (const u of updates) {
+        onSetScdbStatus(u.caseId, u.status, u.legacyCaseId);
+      }
+    }
+  };
+
+  const handleConfirmResetSet = () => {
+    if (isViewingCustomView) {
+      for (const c of activeCustomSource) {
+        onSetStatus(c.id, "nao_iniciado");
+      }
+    } else if (activeSetData) {
+      const updates = activeSetData.cases.map((c) => ({
+        caseId: c.id,
+        status: "nao_iniciado" as CaseStatus,
+        legacyCaseId: findLegacyCaseIdForScdb(c),
+      }));
+      if (onBatchSetScdbStatus) {
+        onBatchSetScdbStatus(updates);
+      } else {
+        for (const u of updates) {
+          onSetScdbStatus(u.caseId, u.status, u.legacyCaseId);
+        }
+      }
+    }
+    setConfirmResetOpen(false);
+  };
+
+  const getSuggestedNewAlgPuzzle = (): CustomPuzzleId => {
+    if (selectedModel !== CUSTOM_MODEL_ID && isCatalogPuzzleId(selectedModel)) {
+      return selectedModel;
+    }
+    if (selectedModel === CUSTOM_MODEL_ID && customPuzzleFilter !== "ALL") {
+      if (customPuzzleFilter.startsWith("OTHER:")) return "OTHER";
+      if (isCatalogPuzzleId(customPuzzleFilter)) return customPuzzleFilter;
+      if (customPuzzleFilter === "6x6" || customPuzzleFilter === "7x7") {
+        return customPuzzleFilter;
+      }
+    }
+    return "3x3";
+  };
+
+  const isExpandedListMode =
+    flatView || searchQuery.trim() !== "" || statusFilter !== "ALL";
+
+  const activeGroup = useMemo(
+    () => groups.find((g) => g.id === activeGroupId) ?? null,
+    [groups, activeGroupId]
+  );
+
+  const activeGroupItems = useMemo(() => {
+    if (!activeGroup) return [];
+    return activeGroup.cases
+      .map((c) => resolvedByCaseId.get(c.id))
+      .filter((x): x is NonNullable<typeof x> => Boolean(x));
+  }, [activeGroup, resolvedByCaseId]);
+
+  const totalCount = setStats.ALL;
   const masteredPct =
-    setStats.ALL > 0 ? Math.round((setStats.dominado / setStats.ALL) * 100) : 0;
+    totalCount > 0 ? ((setStats.dominado / totalCount) * 100).toFixed(1) : "0.0";
+  const reviewingPct =
+    totalCount > 0 ? ((setStats.revisando / totalCount) * 100).toFixed(1) : "0.0";
+  const learningPct =
+    totalCount > 0 ? ((setStats.aprendendo / totalCount) * 100).toFixed(1) : "0.0";
 
   const displayedScdb = filteredScdbItems.slice(0, visibleLimit);
-  const totalFilteredCount = isViewingCustomView
-    ? filteredCustomCases.length
-    : filteredScdbItems.length;
+
+  // Group displayed expanded items by subgroup for clean headers
+  const groupedExpandedItems = useMemo(() => {
+    const map = new Map<string, typeof displayedScdb>();
+    for (const item of displayedScdb) {
+      const key = item.scdbCase.subgroup || "Geral";
+      const list = map.get(key);
+      if (list) list.push(item);
+      else map.set(key, [item]);
+    }
+    return [...map.entries()];
+  }, [displayedScdb]);
+
+  const activeTitle =
+    selectedModel === CUSTOM_MODEL_ID
+      ? "Meus Algoritmos Customizados"
+      : effectiveSetId === CUSTOM_SET_ID
+        ? `${activeModelMeta?.label ?? selectedModel} · Meus Customizados`
+        : `${activeModelMeta?.label ?? selectedModel} · ${activeSetData?.label ?? effectiveSetId}`;
 
   return (
     <div className="space-y-5">
-      {/* Header & SpeedCubeDB Catalog Overview */}
-      <section className="rounded-2xl border border-zinc-800/90 bg-zinc-950/80 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-bold tracking-tight text-zinc-100">
-                Grimório Multi-Modelo
-              </h2>
-              {manifest && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/30 bg-sky-400/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-sky-300">
-                  <Database className="h-3 w-3" />
-                  SpeedCubeDB · {manifest.totalCases.toLocaleString("pt-BR")} casos ({manifest.totalSets} sets)
-                </span>
-              )}
+      {/* 1. Reference-Style Top Dashboard Header */}
+      <section className="rounded-2xl border border-zinc-800/90 bg-[#0d0d10] p-5 shadow-lg">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          {/* Brand + Title */}
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-900 p-1.5 shadow-md">
+              <PuzzleBadgeSvg modelId={selectedModel} />
             </div>
-            <p className="mt-0.5 text-xs text-zinc-500">
-              Todos os puzzles e conjuntos do SpeedCubeDB carregados sob demanda, com variantes da comunidade e progresso salvo offline.
-            </p>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-lg font-extrabold tracking-tight text-zinc-50 sm:text-xl">
+                  {activeTitle}
+                </h2>
+                <span className="rounded-full bg-zinc-800 px-2.5 py-0.5 font-mono text-xs font-bold text-amber-300">
+                  {totalCount} {totalCount === 1 ? "caso" : "casos"}
+                </span>
+                {manifest && !dedicatedPageMode && (
+                  <Link
+                    href={`/grimorio/${modelIdToSlug(selectedModel)}`}
+                    className="inline-flex items-center gap-1 rounded-full border border-sky-400/30 bg-sky-400/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-sky-300 transition hover:bg-sky-400/20"
+                  >
+                    <ExternalLink className="h-3 w-3" />
+                    Página do cubo
+                  </Link>
+                )}
+              </div>
+              <p className="mt-0.5 text-xs text-zinc-400">
+                Catálogo SpeedCubeDB · Agrupamento visual por subgrupos com
+                progresso offline e diagramas por caso
+              </p>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {!isViewingCustomView && filteredScdbItems.length > 0 && (
+
+          {/* Global Progress Bar + Action Buttons */}
+          <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
+            <div className="min-w-[250px] flex-1 rounded-xl border border-zinc-800 bg-zinc-950/90 px-4 py-2.5">
+              <div className="mb-1.5 flex items-center justify-between text-xs font-semibold">
+                <span className="text-zinc-400">Progresso Total</span>
+                <div className="flex items-center gap-2 font-mono tabular-nums">
+                  {setStats.aprendendo > 0 && (
+                    <span className="hidden text-[11px] text-amber-400 sm:inline">
+                      {setStats.aprendendo} aprendendo
+                    </span>
+                  )}
+                  <span className="font-bold text-zinc-100">
+                    {setStats.dominado} / {totalCount} ({masteredPct}%)
+                  </span>
+                </div>
+              </div>
+              <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-zinc-800">
+                <div
+                  className="h-full bg-emerald-500 transition-all duration-300"
+                  style={{ width: `${masteredPct}%` }}
+                />
+                <div
+                  className="h-full bg-sky-400 transition-all duration-300"
+                  style={{ width: `${reviewingPct}%` }}
+                />
+                <div
+                  className="h-full bg-amber-400 transition-all duration-300"
+                  style={{ width: `${learningPct}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {activePreset && !isViewingCustomView && (
+                <button
+                  type="button"
+                  onClick={handleApplyPreset}
+                  title={activePreset.description}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-400/15 px-3 py-2 text-xs font-semibold text-amber-200 transition hover:bg-amber-400/25"
+                >
+                  <Zap className="h-3.5 w-3.5 text-amber-400" />
+                  {activePreset.label}
+                </button>
+              )}
+
               <button
                 type="button"
-                onClick={() =>
-                  onTrainSet({
-                    model: selectedModel,
-                    setId: selectedSetId,
-                    setLabel: activeSetData?.label || selectedSetId,
-                    subgroup: subgroupFilter !== "ALL" ? subgroupFilter : undefined,
-                    cases: filteredScdbItems.map((i) => i.scdbCase),
-                  })
-                }
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-bold text-emerald-200 transition hover:bg-emerald-500/25"
+                onClick={() => setConfirmResetOpen(true)}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-semibold text-zinc-300 transition hover:border-rose-500/40 hover:text-rose-300"
               >
-                <Play className="h-3.5 w-3.5 fill-current" />
-                Treinar este conjunto ({filteredScdbItems.length})
+                <RotateCcw className="h-3.5 w-3.5" />
+                Reset
               </button>
-            )}
-            {isViewingCustomView && filteredCustomCases.length > 0 && (
+
+              {((!isViewingCustomView && filteredScdbItems.length > 0) ||
+                (isViewingCustomView && filteredCustomCases.length > 0)) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isViewingCustomView) {
+                      onTrainSet({
+                        model:
+                          selectedModel === CUSTOM_MODEL_ID
+                            ? "Custom"
+                            : activeModelMeta?.label ?? selectedModel,
+                        setId: "CUSTOM",
+                        setLabel: "Meus Customizados",
+                        cases: filteredCustomCases.map(customCaseToScdbCase),
+                      });
+                    } else {
+                      onTrainSet({
+                        model: selectedModel,
+                        setId: effectiveSetId,
+                        setLabel: activeSetData?.label || effectiveSetId,
+                        subgroup: selectedCategory ?? undefined,
+                        cases: filteredScdbItems.map((i) => i.scdbCase),
+                      });
+                    }
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3 py-2 text-xs font-bold text-emerald-200 transition hover:bg-emerald-500/25"
+                >
+                  <Play className="h-3.5 w-3.5 fill-current" />
+                  Treinar (
+                  {isViewingCustomView
+                    ? filteredCustomCases.length
+                    : filteredScdbItems.length}
+                  )
+                </button>
+              )}
+
               <button
                 type="button"
-                onClick={() =>
-                  onTrainSet({
-                    model:
-                      selectedModel === CUSTOM_MODEL_ID
-                        ? "Custom"
-                        : activeModelMeta?.label ?? selectedModel,
-                    setId: "CUSTOM",
-                    setLabel: "Meus Customizados",
-                    subgroup: subgroupFilter !== "ALL" ? subgroupFilter : undefined,
-                    cases: filteredCustomCases.map(customCaseToScdbCase),
-                  })
-                }
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-bold text-emerald-200 transition hover:bg-emerald-500/25"
+                onClick={() => onOpenNewAlgModal(getSuggestedNewAlgPuzzle())}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-bold text-zinc-950 shadow-sm transition hover:bg-amber-300"
               >
-                <Play className="h-3.5 w-3.5 fill-current" />
-                Treinar este conjunto ({filteredCustomCases.length})
+                <Plus className="h-4 w-4" />
+                Novo Algoritmo
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => onOpenNewAlgModal(getSuggestedNewAlgPuzzle())}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-bold text-zinc-950 shadow-sm transition hover:bg-amber-300"
-            >
-              <Plus className="h-4 w-4" />
-              Novo Algoritmo
-            </button>
+            </div>
           </div>
         </div>
 
-        {/* Model Selector */}
-        <div className="mt-4 flex flex-wrap gap-1.5">
+        {/* Model Selector Pills */}
+        <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-zinc-800/80 pt-3.5">
           {manifest?.models.map((m) => {
             const active = selectedModel === m.id;
+            const slug = modelIdToSlug(m.id);
+            if (dedicatedPageMode) {
+              return (
+                <Link
+                  key={m.id}
+                  href={`/grimorio/${slug}`}
+                  className={`rounded-xl border px-3 py-1.5 text-xs font-bold tabular-nums transition ${
+                    active
+                      ? "border-amber-400 bg-amber-400 text-zinc-950 shadow-sm"
+                      : "border-zinc-800 bg-zinc-900/70 text-zinc-300 hover:border-zinc-700 hover:text-white"
+                  }`}
+                >
+                  {m.label}{" "}
+                  <span className={active ? "text-zinc-800" : "text-zinc-500"}>
+                    ({m.totalCases})
+                  </span>
+                </Link>
+              );
+            }
             return (
               <button
                 key={m.id}
@@ -510,20 +801,34 @@ export function GrimoireTab({
               </button>
             );
           })}
-          <button
-            type="button"
-            onClick={() => handleModelSwitch(CUSTOM_MODEL_ID)}
-            className={`cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-bold tabular-nums transition ${
-              selectedModel === CUSTOM_MODEL_ID
-                ? "border-violet-400 bg-violet-500 text-white shadow-sm"
-                : "border-zinc-800 bg-zinc-900/70 text-violet-300 hover:border-violet-500/40"
-            }`}
-          >
-            Meus Customizados ({customCases.length})
-          </button>
+
+          {dedicatedPageMode ? (
+            <Link
+              href="/grimorio/custom"
+              className={`rounded-xl border px-3 py-1.5 text-xs font-bold tabular-nums transition ${
+                selectedModel === CUSTOM_MODEL_ID
+                  ? "border-violet-400 bg-violet-500 text-white shadow-sm"
+                  : "border-zinc-800 bg-zinc-900/70 text-violet-300 hover:border-violet-500/40"
+              }`}
+            >
+              Meus Customizados ({customCases.length})
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => handleModelSwitch(CUSTOM_MODEL_ID)}
+              className={`cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-bold tabular-nums transition ${
+                selectedModel === CUSTOM_MODEL_ID
+                  ? "border-violet-400 bg-violet-500 text-white shadow-sm"
+                  : "border-zinc-800 bg-zinc-900/70 text-violet-300 hover:border-violet-500/40"
+              }`}
+            >
+              Meus Customizados ({customCases.length})
+            </button>
+          )}
         </div>
 
-        {/* Set Pills for active Model */}
+        {/* Set Pills for Active Model */}
         {activeModelMeta && selectedModel !== CUSTOM_MODEL_ID && (
           <div className="mt-3 flex flex-wrap gap-1.5 border-t border-zinc-800/80 pt-3">
             {activeModelMeta.sets.map((s) => {
@@ -539,7 +844,8 @@ export function GrimoireTab({
                       : "border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
                   }`}
                 >
-                  {s.label} <span className="text-zinc-500">({s.caseCount})</span>
+                  {s.label}{" "}
+                  <span className="text-zinc-500">({s.caseCount})</span>
                 </button>
               );
             })}
@@ -560,36 +866,131 @@ export function GrimoireTab({
           </div>
         )}
 
-        {/* Active Set Progress Bar */}
-        <div className="mt-4 rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <span className="text-xs font-semibold uppercase tracking-wider text-amber-400">
-                {selectedModel === CUSTOM_MODEL_ID
-                  ? "Algoritmos Personalizados"
-                  : effectiveSetId === CUSTOM_SET_ID
-                    ? `${activeModelMeta?.label ?? selectedModel} · Meus Customizados`
-                    : `${activeModelMeta?.label ?? selectedModel} · ${activeSetData?.label ?? selectedSetId}`}
+        {/* Category Breakdown Strip (Mirrors "Main Feature Categories" in Reference HTML) */}
+        {!isViewingCustomView && categories.length > 0 && (
+          <div className="mt-3.5 border-t border-zinc-800/80 pt-3">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                Categorias Principais (Clique para filtrar)
               </span>
-              <span className="ml-2 text-xs text-zinc-500">
-                Progresso manual de domínio
-              </span>
+              {selectedCategory && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategory(null)}
+                  className="cursor-pointer text-xs font-semibold text-sky-400 hover:text-sky-300"
+                >
+                  Mostrar todas
+                </button>
+              )}
             </div>
-            <div className="font-mono text-sm font-bold tabular-nums text-zinc-100">
-              {setStats.dominado}
-              <span className="text-zinc-500">/{setStats.ALL}</span>
-              <span className="ml-2 text-xs text-amber-300">{masteredPct}%</span>
-            </div>
-          </div>
-          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-zinc-800">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-amber-500 to-emerald-400 transition-all duration-300"
-              style={{ width: `${masteredPct}%` }}
-            />
-          </div>
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-9">
+              {categories.map((cat) => {
+                const catCases = groups
+                  .filter((g) => g.category === cat.id)
+                  .flatMap((g) => g.cases);
+                const catTotal = catCases.length;
+                const catLearned = catCases.filter(
+                  (c) => getScdbStatus(c) === "dominado"
+                ).length;
+                const isComplete = catTotal > 0 && catLearned === catTotal;
+                const isSelected = selectedCategory === cat.id;
 
-          {/* Clickable Status Counters */}
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() =>
+                      setSelectedCategory(isSelected ? null : cat.id)
+                    }
+                    className={`flex cursor-pointer flex-col justify-between rounded-xl border px-2.5 py-1.5 text-left text-xs transition ${
+                      isSelected
+                        ? "border-amber-400 bg-amber-400 text-zinc-950 shadow-sm"
+                        : isComplete
+                          ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-100 hover:bg-emerald-500/20"
+                          : "border-zinc-800 bg-zinc-900/70 text-zinc-200 hover:border-zinc-700 hover:bg-zinc-900"
+                    }`}
+                  >
+                    <div className="flex w-full items-center justify-between gap-1">
+                      <span className="truncate font-bold">{cat.name}</span>
+                      <span
+                        className={`shrink-0 rounded px-1.5 py-0.2 font-mono text-[10px] font-bold tabular-nums ${
+                          isSelected
+                            ? "bg-zinc-950 text-amber-300"
+                            : isComplete
+                              ? "bg-emerald-500/25 text-emerald-300"
+                              : "bg-zinc-800 text-zinc-300"
+                        }`}
+                      >
+                        {catLearned}/{catTotal}
+                      </span>
+                    </div>
+                    <span
+                      className={`mt-0.5 truncate text-[10px] ${
+                        isSelected ? "text-zinc-800" : "text-zinc-500"
+                      }`}
+                    >
+                      {cat.desc}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* 2. Search & Status Filter Toolbar */}
+      <section className="flex flex-col items-stretch justify-between gap-3 rounded-2xl border border-zinc-800/80 bg-zinc-950/80 p-3.5 sm:p-4 md:flex-row md:items-center">
+        {/* Search Input */}
+        <div className="relative max-w-md flex-1">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setVisibleLimit(PAGE_SIZE);
+            }}
+            placeholder="Buscar conjunto, caso, subgrupo ou movimento (R U R')..."
+            className="w-full rounded-xl border border-zinc-800 bg-zinc-900 py-2 pl-10 pr-9 text-xs text-zinc-100 placeholder-zinc-500 focus:border-amber-400 focus:outline-none sm:text-sm"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer p-1 text-zinc-500 hover:text-zinc-200"
+              aria-label="Limpar busca"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+
+        {/* Status Filter Pills + Expand Toggle */}
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
+          {selectedModel === CUSTOM_MODEL_ID &&
+            availableCustomPuzzles.length > 0 && (
+              <select
+                value={customPuzzleFilter}
+                onChange={(e) => setCustomPuzzleFilter(e.target.value)}
+                aria-label="Filtrar por cubo"
+                className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 focus:border-amber-400 focus:outline-none"
+              >
+                <option value="ALL">
+                  Todos os cubos ({availableCustomPuzzles.length})
+                </option>
+                {availableCustomPuzzles.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label} ({p.count})
+                  </option>
+                ))}
+              </select>
+            )}
+
+          <div
+            className="inline-flex flex-wrap rounded-xl border border-zinc-800 bg-zinc-900 p-1"
+            role="group"
+          >
             {(
               [
                 { key: "ALL" as const, label: "Todos" },
@@ -600,8 +1001,6 @@ export function GrimoireTab({
               ] as const
             ).map(({ key, label }) => {
               const active = statusFilter === key;
-              const dotClass =
-                key === "ALL" ? "bg-zinc-200" : STATUS_CONFIG[key].dotClass;
               return (
                 <button
                   key={key}
@@ -610,108 +1009,39 @@ export function GrimoireTab({
                     setStatusFilter(key);
                     setVisibleLimit(PAGE_SIZE);
                   }}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+                  className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
                     active
-                      ? "border-amber-400/70 bg-amber-400/15 text-amber-100"
-                      : "border-zinc-800 bg-zinc-950/70 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+                      ? "bg-amber-400 text-zinc-950 shadow-sm"
+                      : "text-zinc-400 hover:text-zinc-100"
                   }`}
                 >
-                  <span className={`h-2 w-2 rounded-full ${dotClass}`} />
-                  <span>{label}</span>
-                  <span className="font-mono text-[11px] tabular-nums text-zinc-300">
-                    {setStats[key]}
-                  </span>
+                  {label}
                 </button>
               );
             })}
           </div>
-        </div>
-      </section>
 
-      {/* Filter Bar */}
-      <section className="flex flex-col gap-3 rounded-2xl border border-zinc-800/80 bg-zinc-950/60 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2.5">
-          {selectedModel === CUSTOM_MODEL_ID && availableCustomPuzzles.length > 0 && (
-            <select
-              value={customPuzzleFilter}
-              onChange={(e) => {
-                setCustomPuzzleFilter(e.target.value);
-                setVisibleLimit(PAGE_SIZE);
-              }}
-              aria-label="Filtrar por cubo"
-              className="max-w-xs rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-medium text-zinc-200 focus:border-amber-400 focus:outline-none"
-            >
-              <option value="ALL">
-                Todos os cubos ({availableCustomPuzzles.length})
-              </option>
-              {availableCustomPuzzles.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label} ({p.count})
-                </option>
-              ))}
-            </select>
-          )}
-
-          <select
-            value={subgroupFilter}
-            onChange={(e) => {
-              setSubgroupFilter(e.target.value);
-              setVisibleLimit(PAGE_SIZE);
-            }}
-            aria-label="Filtrar por subgrupo"
-            className="max-w-xs rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-medium text-zinc-200 focus:border-amber-400 focus:outline-none"
-          >
-            <option value="ALL">Todos os subgrupos ({availableSubgroups.length})</option>
-            {availableSubgroups.map((sg) => (
-              <option key={sg} value={sg}>
-                {sg}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={sortMode}
-            onChange={(e) => handleSortModeChange(e.target.value as CaseSortMode)}
-            aria-label="Ordenar casos"
-            title="Ordem de estudo: Aprendendo → Revisando → Não iniciado → Dominado"
-            className={`rounded-xl border px-3 py-2 text-xs font-medium focus:border-amber-400 focus:outline-none ${
-              sortMode === "study"
-                ? "border-amber-400/60 bg-amber-400/10 text-amber-200"
-                : "border-zinc-800 bg-zinc-900 text-zinc-200"
-            }`}
-          >
-            <option value="default">Ordem: padrão do conjunto</option>
-            <option value="study">
-              Ordem de estudo (Aprendendo → Revisando → Não iniciado → Dominado)
-            </option>
-          </select>
-
-          <span className="text-xs tabular-nums text-zinc-500">
-            <strong className="text-zinc-200">{totalFilteredCount}</strong>{" "}
-            {totalFilteredCount === 1 ? "caso" : "casos"}
-          </span>
-        </div>
-
-        <div className="relative flex-1 sm:max-w-xs">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setVisibleLimit(PAGE_SIZE);
-            }}
-            placeholder="Buscar código, subgrupo ou alg..."
-            className="w-full rounded-xl border border-zinc-800 bg-zinc-900 py-2 pl-9 pr-8 text-xs text-zinc-100 placeholder-zinc-500 focus:border-amber-400 focus:outline-none"
-          />
-          {searchQuery && (
+          {!isViewingCustomView && (
             <button
               type="button"
-              onClick={() => setSearchQuery("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer text-zinc-500 hover:text-zinc-200"
-              aria-label="Limpar busca"
+              onClick={() => setFlatView((v) => !v)}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                flatView
+                  ? "border-amber-400/60 bg-amber-400/15 text-amber-200"
+                  : "border-zinc-800 bg-zinc-900 text-zinc-200 hover:border-zinc-700"
+              }`}
             >
-              <X className="h-3.5 w-3.5" />
+              {flatView ? (
+                <>
+                  <LayoutGrid className="h-4 w-4" />
+                  Grade de Grupos
+                </>
+              ) : (
+                <>
+                  <List className="h-4 w-4" />
+                  Expandir Todos os Casos
+                </>
+              )}
             </button>
           )}
         </div>
@@ -727,11 +1057,11 @@ export function GrimoireTab({
       {!isViewingCustomView && loadingSet && (
         <div className="flex items-center justify-center gap-2 rounded-2xl border border-zinc-800 bg-zinc-950/60 py-14 text-xs text-zinc-400">
           <Loader2 className="h-4 w-4 animate-spin text-amber-400" />
-          Carregando conjunto {selectedModel}/{selectedSetId}...
+          Carregando conjunto {selectedModel}/{effectiveSetId}...
         </div>
       )}
 
-      {/* Custom Cases Grid (global tab or per-puzzle custom set) */}
+      {/* 3. Custom Cases View */}
       {isViewingCustomView &&
         (filteredCustomCases.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-zinc-800 bg-zinc-950/60 py-14 text-center">
@@ -834,48 +1164,198 @@ export function GrimoireTab({
           </div>
         ))}
 
-      {/* SpeedCubeDB Multi-Model Cases Grid */}
-      {!isViewingCustomView && !loadingSet && !setError && (
-        <>
-          {displayedScdb.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-zinc-800 bg-zinc-950/60 py-14 text-center text-sm text-zinc-400">
-              Nenhum algoritmo encontrado neste filtro.
-            </div>
-          ) : (
-            <div className="grid gap-3.5 md:grid-cols-2">
-              {displayedScdb.map(({ scdbCase, legacyId, resolved }) => (
-                <ScdbCaseCard
-                  key={scdbCase.id}
-                  scdbCase={scdbCase}
-                  legacyId={legacyId}
-                  resolved={resolved}
-                  isCopied={copiedId === scdbCase.id}
-                  onSelect={onSelectScdbCase}
-                  onSetStatus={onSetScdbStatus}
-                  onCopyAlg={handleCopyAlg}
-                />
-              ))}
-            </div>
-          )}
+      {/* 4. SpeedCubeDB 4-Column Subgroup Grid (Default Reference View) */}
+      {!isViewingCustomView &&
+        !loadingSet &&
+        !setError &&
+        !isExpandedListMode &&
+        (filteredGroups.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-zinc-800 bg-zinc-950/60 py-14 text-center text-sm text-zinc-400">
+            Nenhum grupo encontrado neste filtro.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {filteredGroups.map((grp) => (
+              <GrimoireGroupCard
+                key={grp.id}
+                group={grp}
+                getStatus={getScdbStatus}
+                onOpenGroup={(g) => setActiveGroupId(g.id)}
+                onToggleGroupLearned={handleToggleGroupLearned}
+              />
+            ))}
+          </div>
+        ))}
 
-          {/* Progressive Pagination Footer for Large Sets (e.g. ZBLL 472, 1LLL 3914) */}
-          {filteredScdbItems.length > displayedScdb.length && (
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+      {/* 5. SpeedCubeDB Expanded / Search Flat List (with SVG diagrams for every case) */}
+      {!isViewingCustomView &&
+        !loadingSet &&
+        !setError &&
+        isExpandedListMode &&
+        (displayedScdb.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-zinc-800 bg-zinc-950/60 py-14 text-center">
+            <p className="text-sm font-medium text-zinc-300">
+              Nenhum caso encontrado com os filtros atuais.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery("");
+                setSelectedCategory(null);
+                setStatusFilter("ALL");
+              }}
+              className="mt-4 cursor-pointer rounded-xl bg-amber-400 px-4 py-2 text-xs font-bold text-zinc-950 hover:bg-amber-300"
+            >
+              Limpar Filtros
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-5">
+            {groupedExpandedItems.map(([subgroupName, items]) => {
+              const first = items[0]?.scdbCase;
+              return (
+                <div
+                  key={subgroupName}
+                  className="overflow-hidden rounded-2xl border border-zinc-800/90 bg-[#101014]"
+                >
+                  <div className="flex items-center justify-between gap-3 border-b border-zinc-800/80 bg-zinc-950/80 px-4 py-3">
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-8 min-w-[32px] items-center justify-center rounded-lg bg-amber-400 px-2 font-mono text-xs font-extrabold text-zinc-950">
+                        {items.length}
+                      </span>
+                      <div>
+                        <h3 className="text-sm font-bold text-zinc-100">
+                          {subgroupName}
+                        </h3>
+                        <span className="text-xs text-zinc-500">
+                          {activeModelMeta?.label} · {activeSetData?.label}
+                        </span>
+                      </div>
+                    </div>
+                    {first && (
+                      <MultiPuzzleDiagram
+                        visual={first.visual}
+                        code={first.code}
+                        model={first.model}
+                        setId={first.setId}
+                        setup={first.setup}
+                        standardAlg={first.standardAlg}
+                        size={38}
+                      />
+                    )}
+                  </div>
+
+                  <div className="space-y-2.5 p-3 sm:p-4">
+                    {items.map(({ scdbCase, legacyId, resolved }) => (
+                      <GrimoireCaseRow
+                        key={scdbCase.id}
+                        scdbCase={scdbCase}
+                        legacyId={legacyId}
+                        resolved={resolved}
+                        isCopied={copiedId === scdbCase.id}
+                        onCycleStatus={onSetScdbStatus}
+                        onSavePersonalAlg={(caseId, nextAlg, legId) =>
+                          onUpdateScdbOverride?.(
+                            caseId,
+                            { selectedAlg: nextAlg },
+                            legId
+                          )
+                        }
+                        onCopyAlg={handleCopyAlg}
+                        onOpenDetail={onSelectScdbCase}
+                      />
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+
+            {filteredScdbItems.length > displayedScdb.length && (
+              <div className="flex justify-center pt-1">
+                <button
+                  type="button"
+                  onClick={() => setVisibleLimit((v) => v + PAGE_SIZE)}
+                  className="cursor-pointer rounded-xl border border-zinc-700 bg-zinc-900 px-5 py-2.5 text-xs font-bold text-zinc-100 transition hover:border-amber-400/60 hover:text-amber-200"
+                >
+                  Carregar mais (+
+                  {Math.min(
+                    PAGE_SIZE,
+                    filteredScdbItems.length - displayedScdb.length
+                  )}
+                  ) · Exibindo {displayedScdb.length} de{" "}
+                  {filteredScdbItems.length}
+                </button>
+              </div>
+            )}
+          </div>
+        ))}
+
+      {/* Group Modal */}
+      <GrimoireGroupModal
+        group={activeGroup}
+        items={activeGroupItems}
+        copiedId={copiedId}
+        onClose={() => setActiveGroupId(null)}
+        onToggleGroupLearned={handleToggleGroupLearned}
+        onCycleStatus={onSetScdbStatus}
+        onSavePersonalAlg={(caseId, nextAlg, legId) =>
+          onUpdateScdbOverride?.(caseId, { selectedAlg: nextAlg }, legId)
+        }
+        onCopyAlg={handleCopyAlg}
+        onOpenDetail={onSelectScdbCase}
+      />
+
+      {/* Reset Confirmation Modal */}
+      {confirmResetOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs"
+          onClick={() => setConfirmResetOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl border border-zinc-800 bg-[#0d0d10] p-5 shadow-2xl"
+          >
+            <div className="flex items-center gap-2.5 text-rose-300">
+              <AlertTriangle className="h-5 w-5" />
+              <h3 className="text-base font-bold text-zinc-50">
+                Resetar progresso deste conjunto?
+              </h3>
+            </div>
+            <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+              Todos os casos de <strong>{activeTitle}</strong> voltarão para{" "}
+              <strong>Não iniciado</strong>. Seus algoritmos pessoais e notas
+              serão mantidos.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setVisibleLimit((v) => v + PAGE_SIZE)}
-                className="cursor-pointer rounded-xl border border-zinc-700 bg-zinc-900 px-5 py-2.5 text-xs font-bold text-zinc-100 transition hover:border-amber-400/60 hover:text-amber-200"
+                onClick={() => setConfirmResetOpen(false)}
+                className="cursor-pointer rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-2 text-xs font-semibold text-zinc-300 hover:text-white"
               >
-                Carregar mais (+
-                {Math.min(
-                  PAGE_SIZE,
-                  filteredScdbItems.length - displayedScdb.length
-                )}
-                ) · Exibindo {displayedScdb.length} de {filteredScdbItems.length}
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmResetSet}
+                className="cursor-pointer rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-500"
+              >
+                Confirmar Reset
               </button>
             </div>
-          )}
-        </>
+          </div>
+        </div>
+      )}
+
+      {/* Optional Footer Attribution */}
+      {selectedModel === "Megaminx" && effectiveSetId === "MegaminxPLL" && (
+        <footer className="rounded-xl border border-zinc-800/70 bg-zinc-950/60 px-4 py-3 text-center text-[11px] text-zinc-500">
+          Sistema de reconhecimento por blocos de{" "}
+          <strong className="text-zinc-300">James Macdiarmid</strong> · Layout
+          A–Z inspirado na folha de referência de{" "}
+          <strong className="text-zinc-300">Raúl Low Beattie</strong>
+        </footer>
       )}
     </div>
   );

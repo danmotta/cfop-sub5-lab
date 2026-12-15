@@ -446,6 +446,7 @@ export function useLabStore() {
     deleteF2lVariant: catalog.deleteF2lVariant,
     resetF2lCaseStats: catalog.resetF2lCaseStats,
     updateScdbCaseOverride: catalog.updateScdbCaseOverride,
+    batchUpdateScdbStatus: catalog.batchUpdateScdbStatus,
     addScdbCustomVariant: catalog.addScdbCustomVariant,
     deleteScdbCustomVariant: catalog.deleteScdbCustomVariant,
     recordScdbCaseAttempt: catalog.recordScdbCaseAttempt,
