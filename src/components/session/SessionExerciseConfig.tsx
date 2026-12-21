@@ -8,6 +8,12 @@ import type {
   DailyPrescriptionBlock,
 } from "@/lib/dailyPrescription";
 import { DailyPrescriptionCard } from "./DailyPrescriptionCard";
+import { ColorNeutralityGuideCard } from "./ColorNeutralityGuideCard";
+import {
+  COLOR_NEUTRALITY_MODES,
+  getColorNeutralityModeConfig,
+  type ColorNeutralityMode,
+} from "@/data/colorNeutralityGuideData";
 import type {
   DrillCategoryMeta,
   MemoFilter,
@@ -42,6 +48,8 @@ interface SessionExerciseConfigProps {
   onChangeBlindTwoLook: (val: boolean) => void;
   crossInspectionMode: "unlimited" | "15s";
   onChangeCrossInspectionMode: (mode: "unlimited" | "15s") => void;
+  colorNeutralityMode?: ColorNeutralityMode;
+  onChangeColorNeutralityMode?: (mode: ColorNeutralityMode) => void;
   f2lFullScramble: boolean;
   onChangeF2lFullScramble: (val: boolean) => void;
   memoFilter: MemoFilter;
@@ -73,6 +81,8 @@ export const SessionExerciseConfig = React.memo(function SessionExerciseConfig({
   onChangeBlindTwoLook,
   crossInspectionMode,
   onChangeCrossInspectionMode,
+  colorNeutralityMode = "full_6",
+  onChangeColorNeutralityMode,
   f2lFullScramble,
   onChangeF2lFullScramble,
   memoFilter,
@@ -374,6 +384,53 @@ export const SessionExerciseConfig = React.memo(function SessionExerciseConfig({
                     </button>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {selectedCategory === "i2_color_neutrality" && (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="text-xs font-semibold text-zinc-200">
+                      Progressão de Neutralidade de Cores
+                    </div>
+                    <div className="text-[11px] text-zinc-400">
+                      {getColorNeutralityModeConfig(colorNeutralityMode).stageHint}{" "}
+                      · Meta{" "}
+                      <span className="font-mono text-emerald-300">
+                        {
+                          getColorNeutralityModeConfig(colorNeutralityMode)
+                            .targetLabel
+                        }
+                      </span>{" "}
+                      (
+                      {
+                        getColorNeutralityModeConfig(colorNeutralityMode)
+                          .accuracyGoal
+                      }
+                      )
+                    </div>
+                  </div>
+                  {onChangeColorNeutralityMode && (
+                    <div className="inline-flex rounded-lg border border-zinc-800 bg-zinc-950 p-1">
+                      {COLOR_NEUTRALITY_MODES.map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => onChangeColorNeutralityMode(opt.id)}
+                          className={`cursor-pointer rounded-md px-3 py-1 text-xs font-semibold transition ${
+                            colorNeutralityMode === opt.id
+                              ? "bg-amber-400 text-zinc-950"
+                              : "text-zinc-400 hover:text-zinc-200"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <ColorNeutralityGuideCard activeMode={colorNeutralityMode} />
               </div>
             )}
 

@@ -17,6 +17,11 @@ import {
   Square,
   Timer,
 } from "lucide-react";
+import {
+  COLOR_NEUTRALITY_MODES,
+  getColorNeutralityModeConfig,
+  type ColorNeutralityMode,
+} from "@/data/colorNeutralityGuideData";
 import type { DrillCategoryMeta, GeneratedDrill } from "@/data/drillsData";
 import { formatCountdown, formatTimeMs } from "@/lib/cubeUtils";
 import type {
@@ -29,6 +34,7 @@ import { CaseDiagram } from "../CaseDiagram";
 import { MultiPuzzleDiagram } from "../MultiPuzzleDiagram";
 import { ScrambleNetDiagram } from "../ScrambleNetDiagram";
 import { StatusPills } from "../StatusPill";
+import { ColorNeutralityGuideCard } from "./ColorNeutralityGuideCard";
 
 interface ActiveExerciseRunnerProps {
   selectedCategory: DrillCategory;
@@ -56,6 +62,8 @@ interface ActiveExerciseRunnerProps {
   onChangeEstimatedCrossMoves: (val: number) => void;
   pickedCrossColor: { face: string; decisionMs: number } | null;
   onPickCrossColor: (face: string) => void;
+  colorNeutralityMode?: ColorNeutralityMode;
+  onChangeColorNeutralityMode?: (mode: ColorNeutralityMode) => void;
   selectedRotations: number;
   onSelectRotations: (val: number) => void;
   onSetCaseStatus: (caseId: string, status: CaseStatus) => void;
@@ -92,6 +100,8 @@ export const ActiveExerciseRunner = React.memo(function ActiveExerciseRunner({
   onChangeEstimatedCrossMoves,
   pickedCrossColor,
   onPickCrossColor,
+  colorNeutralityMode = "full_6",
+  onChangeColorNeutralityMode,
   selectedRotations,
   onSelectRotations,
   onSetCaseStatus,
@@ -263,64 +273,105 @@ export const ActiveExerciseRunner = React.memo(function ActiveExerciseRunner({
           </p>
         </div>
 
-        {/* I2 Color Neutrality 6-Face Chooser + Optimal Cross Solver Reveal */}
+        {/* I2 Color Neutrality Progressive Chooser + Optimal Cross Solver Reveal */}
         {selectedCategory === "i2_color_neutrality" &&
-          currentDrill.crossOptions && (
-            <div className="mt-4 rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
-              <div className="mb-2 flex items-center justify-between text-xs">
-                <span className="font-bold text-zinc-200">
-                  1. Qual face tem a cruz mais curta? (Meta &lt; 4,0s)
-                </span>
-                {pickedCrossColor && (
-                  <span
-                    className={`font-mono font-bold ${
-                      pickedCrossColor.decisionMs <= 4000
-                        ? "text-emerald-400"
-                        : "text-amber-300"
-                    }`}
-                  >
-                    Decisão: {(pickedCrossColor.decisionMs / 1000).toFixed(2)}s
-                  </span>
-                )}
-              </div>
-              <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
-                {currentDrill.crossOptions.map((opt, idx) => {
-                  const picked = pickedCrossColor?.face === opt.face;
-                  const isBest =
-                    opt.optimalMoves === currentDrill.crossOptions![0].optimalMoves;
-                  return (
-                    <button
-                      key={opt.face}
-                      type="button"
-                      onClick={() => onPickCrossColor(opt.face)}
-                      className={`cursor-pointer rounded-xl border p-2.5 text-left text-xs transition ${
-                        pickedCrossColor
-                          ? isBest
-                            ? "border-emerald-400 bg-emerald-500/15"
-                            : picked
-                              ? "border-rose-400 bg-rose-500/10"
-                              : "border-zinc-800 bg-zinc-950/60"
-                          : "border-zinc-800 bg-zinc-950 hover:border-amber-400/70"
+          currentDrill.crossOptions &&
+          (() => {
+            const modeCfg = getColorNeutralityModeConfig(colorNeutralityMode);
+            const visibleOptions = currentDrill.crossOptions.filter((opt) =>
+              modeCfg.faces.includes(opt.face)
+            );
+            const bestMoves =
+              visibleOptions.length > 0
+                ? visibleOptions[0].optimalMoves
+                : currentDrill.crossOptions[0].optimalMoves;
+
+            return (
+              <div className="mt-4 space-y-3 rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-zinc-200">
+                      1. Qual face tem a cruz mais curta? (Meta{" "}
+                      {modeCfg.targetLabel})
+                    </span>
+                    {onChangeColorNeutralityMode && (
+                      <div className="inline-flex rounded-lg border border-zinc-800 bg-zinc-950 p-0.5">
+                        {COLOR_NEUTRALITY_MODES.map((m) => (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => onChangeColorNeutralityMode(m.id)}
+                            className={`cursor-pointer rounded-md px-2 py-0.5 text-[11px] font-semibold transition ${
+                              colorNeutralityMode === m.id
+                                ? "bg-amber-400 text-zinc-950"
+                                : "text-zinc-400 hover:text-zinc-200"
+                            }`}
+                          >
+                            {m.shortLabel}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  {pickedCrossColor && (
+                    <span
+                      className={`font-mono font-bold ${
+                        pickedCrossColor.decisionMs <= modeCfg.targetMs
+                          ? "text-emerald-400"
+                          : "text-amber-300"
                       }`}
                     >
-                      <div className="flex items-center gap-1.5 font-bold text-zinc-100">
-                        <span
-                          className="h-3 w-3 rounded-sm border border-black/40"
-                          style={{ backgroundColor: opt.hex }}
-                        />
-                        {opt.colorName}
-                      </div>
-                      {pickedCrossColor && (
-                        <div className="mt-1 font-mono text-[10px] text-amber-300">
-                          #{idx + 1} · {opt.optimalMoves}m: {opt.solution}
+                      Decisão: {(pickedCrossColor.decisionMs / 1000).toFixed(2)}s
+                    </span>
+                  )}
+                </div>
+                <div
+                  className={`grid gap-2 ${
+                    visibleOptions.length <= 2
+                      ? "sm:grid-cols-2"
+                      : visibleOptions.length <= 4
+                        ? "sm:grid-cols-2 lg:grid-cols-4"
+                        : "sm:grid-cols-3 lg:grid-cols-6"
+                  }`}
+                >
+                  {visibleOptions.map((opt, idx) => {
+                    const picked = pickedCrossColor?.face === opt.face;
+                    const isBest = opt.optimalMoves === bestMoves;
+                    return (
+                      <button
+                        key={opt.face}
+                        type="button"
+                        onClick={() => onPickCrossColor(opt.face)}
+                        className={`cursor-pointer rounded-xl border p-2.5 text-left text-xs transition ${
+                          pickedCrossColor
+                            ? isBest
+                              ? "border-emerald-400 bg-emerald-500/15"
+                              : picked
+                                ? "border-rose-400 bg-rose-500/10"
+                                : "border-zinc-800 bg-zinc-950/60"
+                            : "border-zinc-800 bg-zinc-950 hover:border-amber-400/70"
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5 font-bold text-zinc-100">
+                          <span
+                            className="h-3 w-3 rounded-sm border border-black/40"
+                            style={{ backgroundColor: opt.hex }}
+                          />
+                          {opt.colorName}
                         </div>
-                      )}
-                    </button>
-                  );
-                })}
+                        {pickedCrossColor && (
+                          <div className="mt-1 font-mono text-[10px] text-amber-300">
+                            #{idx + 1} · {opt.optimalMoves}m: {opt.solution}
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+                <ColorNeutralityGuideCard activeMode={colorNeutralityMode} />
               </div>
-            </div>
-          )}
+            );
+          })()}
 
         {/* I1 & Cross Planning Inspection sub-timer */}
         {(selectedCategory === "cross_planning" ||

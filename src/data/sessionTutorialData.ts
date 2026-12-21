@@ -247,9 +247,9 @@ export const SESSION_TUTORIAL_SECTIONS: SessionTutorialSection[] = [
       },
       {
         badge: "I1–I2 & F1",
-        title: "Inserções & Lab Combinatório",
+        title: "Inspeção & Lab Combinatório",
         description:
-          "Treino de slots traseiros/eficiência e o Laboratório F1 para dominar soluções de F2L com menos de 6 movimentos.",
+          "I1 treina planejamento sem teto de 15s (Cruz + 1º Par); I2 treina neutralidade de cores progressiva (2 → 4 → 6 faces) com solver exato e meta < 4,0s; F1 é o Laboratório F2L com menos de 6 movimentos.",
       },
       {
         badge: "Clássicos & Grimório",

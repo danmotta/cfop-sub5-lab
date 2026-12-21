@@ -10,6 +10,7 @@ import {
   type MemoFilter,
   type TpsPoolFilter,
 } from "@/data/drillsData";
+import type { ColorNeutralityMode } from "@/data/colorNeutralityGuideData";
 import type { SessionTutorialSectionId } from "@/data/sessionTutorialData";
 import {
   buildDailyPrescription,
@@ -168,6 +169,8 @@ export function SessionTab({
   const [crossInspectionMode, setCrossInspectionMode] = useState<
     "unlimited" | "15s"
   >("15s");
+  const [colorNeutralityMode, setColorNeutralityMode] =
+    useState<ColorNeutralityMode>("full_6");
   const [f2lFullScramble, setF2lFullScramble] = useState(false);
   const [blindTwoLook, setBlindTwoLook] = useState(false);
   const [memoFilter, setMemoFilter] = useState<MemoFilter>(
@@ -811,6 +814,8 @@ export function SessionTab({
           onChangeBlindTwoLook={setBlindTwoLook}
           crossInspectionMode={crossInspectionMode}
           onChangeCrossInspectionMode={setCrossInspectionMode}
+          colorNeutralityMode={colorNeutralityMode}
+          onChangeColorNeutralityMode={setColorNeutralityMode}
           f2lFullScramble={f2lFullScramble}
           onChangeF2lFullScramble={setF2lFullScramble}
           memoFilter={memoFilter}
@@ -882,6 +887,8 @@ export function SessionTab({
               });
             }
           }}
+          colorNeutralityMode={colorNeutralityMode}
+          onChangeColorNeutralityMode={setColorNeutralityMode}
           selectedRotations={selectedRotations}
           onSelectRotations={setSelectedRotations}
           onSetCaseStatus={onSetCaseStatus}
