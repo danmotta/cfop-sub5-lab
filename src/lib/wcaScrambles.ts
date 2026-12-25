@@ -28,9 +28,13 @@ export interface GeneratedScrambleItem {
   scramble: string;
 }
 
+export type ScrambleSource = "official" | "fallback" | "subset";
+
 export interface GeneratedScramble {
   text: string;
   items: GeneratedScrambleItem[];
+  source?: ScrambleSource;
+  fallbackReason?: string;
 }
 
 function pick<T>(arr: readonly T[]): T {
@@ -589,7 +593,7 @@ export function generateWcaScramble(type: ScrambleTypeId): GeneratedScramble {
       };
     });
     const text = items.map((it) => `${it.label}: ${it.scramble}`).join("\n");
-    return { text, items };
+    return { text, items, source: "subset" };
   }
 
   const singlePuzzle = meta.puzzle as PuzzleKind;
@@ -693,6 +697,7 @@ export function generateWcaScramble(type: ScrambleTypeId): GeneratedScramble {
   return {
     text: scr,
     items: [{ label: meta.shortLabel, puzzle: singlePuzzle, scramble: scr }],
+    source: "subset",
   };
 }
 
@@ -715,16 +720,102 @@ const WCA_CUBING_EVENT_IDS = new Set<ScrambleTypeId>([
   "555bf",
 ]);
 
-type CubingScrambleModule = typeof import("cubing/scramble");
+const CUBING_WORKER_URL = "/cubing/search-worker-entry.js";
 
-let cubingScrambleModulePromise: Promise<CubingScrambleModule> | null = null;
+interface PendingWorkerCall {
+  resolve: (value: string) => void;
+  reject: (reason: Error) => void;
+}
 
-function loadCubingScrambleModule(): Promise<CubingScrambleModule> | null {
-  if (typeof window === "undefined") return null;
-  if (!cubingScrambleModulePromise) {
-    cubingScrambleModulePromise = import("cubing/scramble");
+let cubingWorkerPromise: Promise<Worker> | null = null;
+let cubingWorkerReqSeq = 0;
+const pendingWorkerCalls = new Map<string, PendingWorkerCall>();
+
+function resetCubingWorker(reason: Error): void {
+  cubingWorkerPromise = null;
+  for (const [, pending] of pendingWorkerCalls) {
+    pending.reject(reason);
   }
-  return cubingScrambleModulePromise;
+  pendingWorkerCalls.clear();
+}
+
+function getCubingWorker(): Promise<Worker> {
+  if (typeof window === "undefined") {
+    return Promise.reject(new Error("Motor oficial disponível apenas no navegador."));
+  }
+  if (cubingWorkerPromise) return cubingWorkerPromise;
+
+  cubingWorkerPromise = new Promise<Worker>((resolve, reject) => {
+    let settled = false;
+    const worker = new Worker(CUBING_WORKER_URL, { type: "module" });
+
+    const failInit = (err: Error) => {
+      if (!settled) {
+        settled = true;
+        worker.terminate();
+        cubingWorkerPromise = null;
+        reject(err);
+      } else {
+        worker.terminate();
+        resetCubingWorker(err);
+      }
+    };
+
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data;
+      if (!settled) {
+        if (data === "comlink-exposed") {
+          settled = true;
+          resolve(worker);
+          return;
+        }
+        failInit(new Error(`Resposta inesperada ao iniciar worker cubing: ${String(data)}`));
+        return;
+      }
+
+      if (!data || typeof data !== "object" || typeof data.id !== "string") return;
+      const pending = pendingWorkerCalls.get(data.id);
+      if (!pending) return;
+      pendingWorkerCalls.delete(data.id);
+
+      if (data.type === "THROW") {
+        const errMsg =
+          data.value?.isError && data.value?.value?.message
+            ? String(data.value.value.message)
+            : String(data.value ?? "Erro interno no worker cubing");
+        pending.reject(new Error(errMsg));
+        return;
+      }
+
+      const rawVal = data.type === "RAW" ? data.value : data.value ?? data;
+      pending.resolve(typeof rawVal === "string" ? rawVal : String(rawVal ?? ""));
+    };
+
+    const onError = (ev: ErrorEvent) => {
+      const msg = ev.message || "Falha ao carregar worker /cubing/search-worker-entry.js";
+      failInit(new Error(msg));
+    };
+
+    worker.addEventListener("message", onMessage);
+    worker.addEventListener("error", onError);
+  });
+
+  return cubingWorkerPromise;
+}
+
+async function randomScrambleStringFromWorker(eventID: ScrambleTypeId): Promise<string> {
+  const worker = await getCubingWorker();
+  const id = `scr_${++cubingWorkerReqSeq}`;
+
+  return new Promise<string>((resolve, reject) => {
+    pendingWorkerCalls.set(id, { resolve, reject });
+    worker.postMessage({
+      id,
+      type: "APPLY",
+      path: ["randomScrambleStringForEvent"],
+      argumentList: [{ type: "RAW", value: eventID }],
+    });
+  });
 }
 
 export function isAsyncWcaScrambleType(type: ScrambleTypeId): boolean {
@@ -759,18 +850,23 @@ async function generateRawWcaScrambleAsync(
   const meta = getScrambleTypeMeta(type);
 
   if (meta.puzzle === "relay" && meta.relayPuzzles) {
-    const items: GeneratedScrambleItem[] = await Promise.all(
-      meta.relayPuzzles.map(async (spec) => {
-        const sub = await generateRawWcaScrambleAsync(spec.scrambleType);
-        return {
-          label: spec.label,
-          puzzle: spec.puzzle,
-          scramble: sub.text,
-        };
-      })
+    const subResults = await Promise.all(
+      meta.relayPuzzles.map((spec) => generateRawWcaScrambleAsync(spec.scrambleType))
     );
+    const items: GeneratedScrambleItem[] = meta.relayPuzzles.map((spec, idx) => ({
+      label: spec.label,
+      puzzle: spec.puzzle,
+      scramble: subResults[idx].text,
+    }));
     const text = items.map((it) => `${it.label}: ${it.scramble}`).join("\n");
-    return { text, items };
+    const fallbackSub = subResults.find((r) => r.source === "fallback");
+    const allSubset = subResults.every((r) => r.source === "subset");
+    return {
+      text,
+      items,
+      source: fallbackSub ? "fallback" : allSubset ? "subset" : "official",
+      fallbackReason: fallbackSub?.fallbackReason,
+    };
   }
 
   if (!WCA_CUBING_EVENT_IDS.has(type)) {
@@ -778,15 +874,14 @@ async function generateRawWcaScrambleAsync(
   }
 
   try {
-    const modPromise = loadCubingScrambleModule();
-    if (!modPromise) {
-      return generateWcaScramble(type);
-    }
-    const { randomScrambleForEvent } = await modPromise;
-    const alg = await randomScrambleForEvent(type);
-    const scr = formatCubingScrambleText(type, alg.toString());
+    const raw = await randomScrambleStringFromWorker(type);
+    const scr = formatCubingScrambleText(type, raw);
     if (!scr) {
-      return generateWcaScramble(type);
+      return {
+        ...generateWcaScramble(type),
+        source: "fallback",
+        fallbackReason: `cubing/scramble retornou vazio para ${type}.`,
+      };
     }
     return {
       text: scr,
@@ -797,9 +892,16 @@ async function generateRawWcaScrambleAsync(
           scramble: scr,
         },
       ],
+      source: "official",
     };
-  } catch {
-    return generateWcaScramble(type);
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    console.warn(`[wcaScrambles] Falha em cubing/scramble (${type}), usando reserva:`, err);
+    return {
+      ...generateWcaScramble(type),
+      source: "fallback",
+      fallbackReason: reason,
+    };
   }
 }
 
@@ -816,6 +918,7 @@ export function prefetchWcaScramble(type: ScrambleTypeId): void {
 
   const task = generateRawWcaScrambleAsync(type)
     .then((result) => {
+      if (result.source === "fallback") return;
       const list = prefetchedQueue.get(type) ?? [];
       if (list.length < 2) {
         list.push(result);

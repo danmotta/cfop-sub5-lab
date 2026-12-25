@@ -1706,17 +1706,27 @@ export const TimerTab = React.memo(function TimerTab({
         return (
           <div className="flex h-full items-center justify-center">
             <p className="animate-pulse text-center font-mono text-sm font-medium text-zinc-400">
-              Gerando scramble WCA...
+              Gerando scramble oficial WCA...
             </p>
           </div>
         );
       }
+      const fallbackBadge =
+        generated.source === "fallback" ? (
+          <span
+            title={generated.fallbackReason ?? "Motor oficial indisponível no momento"}
+            className="mt-1 inline-flex items-center gap-1 rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300"
+          >
+            Reserva local · motor oficial indisponível
+          </span>
+        ) : null;
       if (generated.items.length === 1) {
         return (
-          <div className="flex h-full items-center justify-center">
+          <div className="flex h-full flex-col items-center justify-center gap-1">
             <p className="select-all text-center font-mono text-base font-semibold leading-snug tracking-wide text-amber-200 sm:text-lg xl:text-xl">
               {generated.text}
             </p>
+            {fallbackBadge}
           </div>
         );
       }
@@ -1739,6 +1749,9 @@ export const TimerTab = React.memo(function TimerTab({
               <span className="break-words">{it.scramble}</span>
             </button>
           ))}
+          {fallbackBadge && (
+            <div className="flex justify-center">{fallbackBadge}</div>
+          )}
         </div>
       );
     }
