@@ -1721,12 +1721,23 @@ export const TimerTab = React.memo(function TimerTab({
           </span>
         ) : null;
       if (generated.items.length === 1) {
+        const len = generated.text.length;
+        const sizeCls =
+          len > 220
+            ? "text-xs sm:text-sm xl:text-base"
+            : len > 125
+              ? "text-sm sm:text-base xl:text-lg"
+              : "text-base sm:text-lg xl:text-xl";
         return (
-          <div className="flex h-full flex-col items-center justify-center gap-1">
-            <p className="select-all text-center font-mono text-base font-semibold leading-snug tracking-wide text-amber-200 sm:text-lg xl:text-xl">
-              {generated.text}
-            </p>
-            {fallbackBadge}
+          <div className="flex min-h-full flex-col items-center">
+            <div className="my-auto flex flex-col items-center gap-1 py-0.5">
+              <p
+                className={`select-all text-center font-mono font-semibold leading-snug tracking-wide text-amber-200 ${sizeCls}`}
+              >
+                {generated.text}
+              </p>
+              {fallbackBadge}
+            </div>
           </div>
         );
       }

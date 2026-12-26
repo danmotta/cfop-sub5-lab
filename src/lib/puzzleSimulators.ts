@@ -176,7 +176,7 @@ export function simulateNxNCube(
       continue;
     }
 
-    // Standard & wide moves: e.g. R, R', R2, Rw, r, 3Rw, 3Rw', U3, U3'
+    // Standard, single-inner-slice (e.g. 2R, 3U), & wide moves (e.g. Rw, r, 3Rw)
     const m = token.match(/^(\d*)([RLUDFBrludfb])(w?)(3'|3|2'|2|')?$/);
     if (!m) continue;
     const prefixNum = m[1] ? Number(m[1]) : 0;
@@ -190,6 +190,15 @@ export function simulateNxNCube(
           ? 3
           : 2;
     const face = rawFace.toUpperCase();
+
+    if (!hasW && prefixNum >= 2 && prefixNum <= n) {
+      const sliceDepth = prefixNum - 1;
+      for (let r = 0; r < reps; r++) {
+        turnNxNSlice(faces, n, face, sliceDepth);
+      }
+      continue;
+    }
+
     const layers = hasW ? Math.min(n, prefixNum > 0 ? prefixNum : 2) : 1;
 
     for (let r = 0; r < reps; r++) {

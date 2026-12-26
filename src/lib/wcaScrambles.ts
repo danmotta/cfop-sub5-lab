@@ -690,6 +690,18 @@ export function generateWcaScramble(type: ScrambleTypeId): GeneratedScramble {
     case "222_nobar":
       scr = gen2x2Subset(type);
       break;
+    case "444_edges":
+      scr = genBigCubeScramble(4);
+      break;
+    case "555_edges":
+      scr = genBigCubeScramble(5);
+      break;
+    case "666_edges":
+      scr = genBigCubeScramble(6);
+      break;
+    case "777_edges":
+      scr = genBigCubeScramble(7);
+      break;
     default:
       scr = generateScramble(20);
   }
@@ -701,75 +713,120 @@ export function generateWcaScramble(type: ScrambleTypeId): GeneratedScramble {
   };
 }
 
-const WCA_CUBING_EVENT_IDS = new Set<ScrambleTypeId>([
-  "333",
-  "222",
-  "444",
-  "555",
-  "666",
-  "777",
-  "333oh",
-  "333bf",
-  "333fm",
-  "clock",
-  "minx",
-  "pyram",
-  "skewb",
-  "sq1",
-  "444bf",
-  "555bf",
-]);
+interface CsTimerScrambleSpec {
+  csType: string;
+  length: number;
+}
 
-const CUBING_WORKER_URL = "/cubing/search-worker-entry.js";
+// Official WCA & csTimer (Shuang Chen / TNoodle min2phase, threephase, sq12phase) mapping
+const CSTIMER_SCRAMBLE_SPECS: Partial<Record<ScrambleTypeId, CsTimerScrambleSpec>> = {
+  // 16 individual WCA events (333mbf is a relay of 333bf)
+  "333": { csType: "333", length: 0 },
+  "222": { csType: "222so", length: 0 },
+  "444": { csType: "444wca", length: 0 },
+  "555": { csType: "555wca", length: 60 },
+  "666": { csType: "666wca", length: 80 },
+  "777": { csType: "777wca", length: 100 },
+  "333oh": { csType: "333oh", length: 0 },
+  "333bf": { csType: "333ni", length: 0 },
+  "333fm": { csType: "333fm", length: 0 },
+  clock: { csType: "clkwca", length: 0 },
+  minx: { csType: "mgmp", length: 70 },
+  pyram: { csType: "pyrso", length: 10 },
+  skewb: { csType: "skbso", length: 0 },
+  sq1: { csType: "sqrs", length: 0 },
+  "444bf": { csType: "444bld", length: 40 },
+  "555bf": { csType: "555bld", length: 60 },
+
+  // 3x3 official-grade random-state subsets
+  "333_oll": { csType: "oll", length: 0 },
+  "333_pll": { csType: "pll", length: 0 },
+  "333_lsll": { csType: "lsll2", length: 0 },
+  "333_ll": { csType: "ll", length: 0 },
+  "333_zbll": { csType: "zbll", length: 0 },
+  "333_coll": { csType: "coll", length: 0 },
+  "333_ell": { csType: "ell", length: 0 },
+  "333_edges": { csType: "edges", length: 0 },
+  "333_corners": { csType: "corners", length: 0 },
+
+  // 2x2 random-state subsets
+  "222_cll": { csType: "222eg0", length: 0 },
+  "222_eg1": { csType: "222eg1", length: 0 },
+  "222_eg2": { csType: "222eg2", length: 0 },
+  "222_nobar": { csType: "222nb", length: 0 },
+
+  // 4x4-7x7 edge pairing subsets
+  "444_edges": { csType: "4edge", length: 8 },
+  "555_edges": { csType: "5edge", length: 8 },
+  "666_edges": { csType: "6edge", length: 8 },
+  "777_edges": { csType: "7edge", length: 8 },
+
+  // Megaminx subsets
+  minx_pll: { csType: "mgmpll", length: 0 },
+  minx_ll: { csType: "mgmll", length: 0 },
+  minx_lsll: { csType: "mlsll", length: 0 },
+
+  // Pyraminx & Skewb subsets
+  pyram_l4e: { csType: "pyrl4e", length: 0 },
+  pyram_nobar: { csType: "pyrnb", length: 0 },
+  skewb_nobar: { csType: "skbnb", length: 0 },
+
+  // Square-1 two-phase subsets (sq12phase)
+  sq1_cs: { csType: "sqrs", length: 0 },
+  sq1_csp: { csType: "sqrcsp", length: 0 },
+  sq1_pbl: { csType: "sq1pll", length: 0 },
+};
+
+const CSTIMER_WORKER_URL = "/workers/cstimer-scramble-worker.js";
 
 interface PendingWorkerCall {
   resolve: (value: string) => void;
   reject: (reason: Error) => void;
 }
 
-let cubingWorkerPromise: Promise<Worker> | null = null;
-let cubingWorkerReqSeq = 0;
+let cstimerWorkerPromise: Promise<Worker> | null = null;
+let cstimerWorkerReqSeq = 0;
 const pendingWorkerCalls = new Map<string, PendingWorkerCall>();
 
-function resetCubingWorker(reason: Error): void {
-  cubingWorkerPromise = null;
+function resetCsTimerWorker(reason: Error): void {
+  cstimerWorkerPromise = null;
   for (const [, pending] of pendingWorkerCalls) {
     pending.reject(reason);
   }
   pendingWorkerCalls.clear();
 }
 
-function getCubingWorker(): Promise<Worker> {
+function getCsTimerWorker(): Promise<Worker> {
   if (typeof window === "undefined") {
     return Promise.reject(new Error("Motor oficial disponível apenas no navegador."));
   }
-  if (cubingWorkerPromise) return cubingWorkerPromise;
+  if (cstimerWorkerPromise) return cstimerWorkerPromise;
 
-  cubingWorkerPromise = new Promise<Worker>((resolve, reject) => {
+  cstimerWorkerPromise = new Promise<Worker>((resolve, reject) => {
     let settled = false;
-    const worker = new Worker(CUBING_WORKER_URL, { type: "module" });
+    const worker = new Worker(CSTIMER_WORKER_URL);
 
     const failInit = (err: Error) => {
       if (!settled) {
         settled = true;
         worker.terminate();
-        cubingWorkerPromise = null;
+        cstimerWorkerPromise = null;
         reject(err);
       } else {
         worker.terminate();
-        resetCubingWorker(err);
+        resetCsTimerWorker(err);
       }
     };
 
     const onMessage = (event: MessageEvent) => {
       const data = event.data;
       if (!settled) {
-        if (data === "comlink-exposed") {
+        if (data && typeof data === "object" && data.type === "ready") {
           settled = true;
           resolve(worker);
           return;
         }
-        failInit(new Error(`Resposta inesperada ao iniciar worker cubing: ${String(data)}`));
+        failInit(new Error(`Resposta inesperada ao iniciar worker cstimer: ${String(data)}`));
         return;
       }
 
@@ -778,21 +835,16 @@ function getCubingWorker(): Promise<Worker> {
       if (!pending) return;
       pendingWorkerCalls.delete(data.id);
 
-      if (data.type === "THROW") {
-        const errMsg =
-          data.value?.isError && data.value?.value?.message
-            ? String(data.value.value.message)
-            : String(data.value ?? "Erro interno no worker cubing");
-        pending.reject(new Error(errMsg));
+      if (!data.ok) {
+        pending.reject(new Error(String(data.error ?? "Erro interno no worker cstimer")));
         return;
       }
 
-      const rawVal = data.type === "RAW" ? data.value : data.value ?? data;
-      pending.resolve(typeof rawVal === "string" ? rawVal : String(rawVal ?? ""));
+      pending.resolve(typeof data.scramble === "string" ? data.scramble : String(data.scramble ?? ""));
     };
 
     const onError = (ev: ErrorEvent) => {
-      const msg = ev.message || "Falha ao carregar worker /cubing/search-worker-entry.js";
+      const msg = ev.message || `Falha ao carregar worker ${CSTIMER_WORKER_URL}`;
       failInit(new Error(msg));
     };
 
@@ -800,39 +852,49 @@ function getCubingWorker(): Promise<Worker> {
     worker.addEventListener("error", onError);
   });
 
-  return cubingWorkerPromise;
+  return cstimerWorkerPromise;
 }
 
-async function randomScrambleStringFromWorker(eventID: ScrambleTypeId): Promise<string> {
-  const worker = await getCubingWorker();
-  const id = `scr_${++cubingWorkerReqSeq}`;
+async function requestCsTimerScramble(spec: CsTimerScrambleSpec): Promise<string> {
+  const worker = await getCsTimerWorker();
+  const id = `cs_${++cstimerWorkerReqSeq}`;
 
   return new Promise<string>((resolve, reject) => {
     pendingWorkerCalls.set(id, { resolve, reject });
     worker.postMessage({
       id,
-      type: "APPLY",
-      path: ["randomScrambleStringForEvent"],
-      argumentList: [{ type: "RAW", value: eventID }],
+      csType: spec.csType,
+      length: spec.length,
     });
   });
 }
 
 export function isAsyncWcaScrambleType(type: ScrambleTypeId): boolean {
-  if (WCA_CUBING_EVENT_IDS.has(type)) return true;
+  if (CSTIMER_SCRAMBLE_SPECS[type]) return true;
   const meta = getScrambleTypeMeta(type);
   if (meta.puzzle === "relay" && meta.relayPuzzles) {
     return meta.relayPuzzles.some((spec) =>
-      WCA_CUBING_EVENT_IDS.has(spec.scrambleType)
+      Boolean(CSTIMER_SCRAMBLE_SPECS[spec.scrambleType])
     );
   }
   return false;
 }
 
-function formatCubingScrambleText(type: ScrambleTypeId, raw: string): string {
+function normalizeInnerSliceToken(tok: string): string {
+  const m = tok.match(/^(\d*)([rludfb])(2'|2|')?$/);
+  if (!m) return tok;
+  const sliceNum = m[1] ? Number(m[1]) : 2;
+  return `${sliceNum}${m[2].toUpperCase()}${m[3] ?? ""}`;
+}
+
+function formatCsTimerScrambleText(type: ScrambleTypeId, raw: string): string {
   const trimmed = raw.trim();
-  if (type === "sq1") {
-    return trimmed.replace(/\(\s*(-?\d+)\s*,\s*(-?\d+)\s*\)/g, "($1,$2)");
+  if (type === "sq1" || type === "sq1_cs" || type === "sq1_csp" || type === "sq1_pbl") {
+    return trimmed
+      .replace(/\(\s*(-?\d+)\s*,\s*(-?\d+)\s*\)/g, "($1,$2)")
+      .replace(/\s*\/\s*/g, " / ")
+      .replace(/\s+/g, " ")
+      .trim();
   }
   if (type === "minx") {
     return trimmed
@@ -841,7 +903,27 @@ function formatCubingScrambleText(type: ScrambleTypeId, raw: string): string {
       .filter(Boolean)
       .join("  ");
   }
+  if (type === "555_edges" || type === "666_edges" || type === "777_edges") {
+    return trimmed
+      .split(/\s+/)
+      .filter(Boolean)
+      .map(normalizeInnerSliceToken)
+      .join(" ");
+  }
   return trimmed.replace(/\s+/g, " ");
+}
+
+function isSimulatedSq1Cubeshape(scramble: string): boolean {
+  const st = simulateSquare1(scramble);
+  if (st.top.length !== 8 || st.bottom.length !== 8) return false;
+  const pat = (ring: typeof st.top) =>
+    ring.map((p) => (p.piece.kind === "corner" ? "C" : "E")).join("");
+  const tp = pat(st.top);
+  const bp = pat(st.bottom);
+  return (
+    (tp === "CECECECE" || tp === "ECECECEC") &&
+    (bp === "CECECECE" || bp === "ECECECEC")
+  );
 }
 
 async function generateRawWcaScrambleAsync(
@@ -869,18 +951,26 @@ async function generateRawWcaScrambleAsync(
     };
   }
 
-  if (!WCA_CUBING_EVENT_IDS.has(type)) {
+  const spec = CSTIMER_SCRAMBLE_SPECS[type];
+  if (!spec) {
     return generateWcaScramble(type);
   }
 
   try {
-    const raw = await randomScrambleStringFromWorker(type);
-    const scr = formatCubingScrambleText(type, raw);
+    let scr = "";
+    const maxAttempts = type === "sq1_cs" ? 5 : 1;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const raw = await requestCsTimerScramble(spec);
+      scr = formatCsTimerScrambleText(type, raw);
+      if (!scr) break;
+      if (type !== "sq1_cs" || !isSimulatedSq1Cubeshape(scr)) break;
+    }
+
     if (!scr) {
       return {
         ...generateWcaScramble(type),
         source: "fallback",
-        fallbackReason: `cubing/scramble retornou vazio para ${type}.`,
+        fallbackReason: `cstimer_module retornou vazio para ${type} (${spec.csType}).`,
       };
     }
     return {
@@ -896,7 +986,7 @@ async function generateRawWcaScrambleAsync(
     };
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
-    console.warn(`[wcaScrambles] Falha em cubing/scramble (${type}), usando reserva:`, err);
+    console.warn(`[wcaScrambles] Falha em cstimer_module (${type}), usando reserva:`, err);
     return {
       ...generateWcaScramble(type),
       source: "fallback",
