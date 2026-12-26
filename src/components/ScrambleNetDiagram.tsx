@@ -9,7 +9,15 @@ import {
   simulateSkewb,
   simulateSquare1,
 } from "@/lib/puzzleSimulators";
+import {
+  buildColorRemap,
+  puzzleKindToColorPuzzle,
+  useScrambleColorScheme,
+  type ColorRemap,
+} from "@/lib/scrambleColorScheme";
 import type { PuzzleKind, ScrambleOrientation } from "@/types/cfop";
+
+const identityRemap: ColorRemap = (hex) => hex;
 
 interface ScrambleNetDiagramProps {
   puzzle?: PuzzleKind;
@@ -39,15 +47,18 @@ function NxNNetSvg({
   scramble,
   orientation,
   widthPx,
+  remap,
 }: {
   n: number;
   scramble: string;
   orientation: ScrambleOrientation;
   widthPx: number;
+  remap: ColorRemap;
 }) {
   const faces = useMemo(
-    () => simulateNxNCube(n, scramble, orientation),
-    [n, scramble, orientation]
+    () =>
+      simulateNxNCube(n, scramble, orientation).map((f) => f.map(remap)),
+    [n, scramble, orientation, remap]
   );
 
   const faceSize = 58;
@@ -117,11 +128,16 @@ function NxNNetSvg({
 function PyraminxSvg({
   scramble,
   widthPx,
+  remap,
 }: {
   scramble: string;
   widthPx: number;
+  remap: ColorRemap;
 }) {
-  const faces = useMemo(() => simulatePyraminx(scramble), [scramble]);
+  const faces = useMemo(
+    () => simulatePyraminx(scramble).map((f) => f.map(remap)),
+    [scramble, remap]
+  );
 
   const bary = (
     A: { x: number; y: number },
@@ -267,11 +283,16 @@ function PyraminxSvg({
 function SkewbSvg({
   scramble,
   widthPx,
+  remap,
 }: {
   scramble: string;
   widthPx: number;
+  remap: ColorRemap;
 }) {
-  const faces = useMemo(() => simulateSkewb(scramble), [scramble]);
+  const faces = useMemo(
+    () => simulateSkewb(scramble).map((f) => f.map(remap)),
+    [scramble, remap]
+  );
 
   const renderIsoSkewb = (
     originX: number,
@@ -376,9 +397,11 @@ function SkewbSvg({
 function ClockSvg({
   scramble,
   widthPx,
+  remap,
 }: {
   scramble: string;
   widthPx: number;
+  remap: ColorRemap;
 }) {
   const { front, back } = useMemo(() => simulateClock(scramble), [scramble]);
 
@@ -415,17 +438,17 @@ function ClockSvg({
         return (
           <g key={idx}>
             <circle cx={dx} cy={dy} r="13.5" fill={dialBg} stroke="#09090b" strokeWidth="1.5" />
-            <circle cx={dx} cy={dy - 10.5} r="1.6" fill="#EF4444" />
+            <circle cx={dx} cy={dy - 10.5} r="1.6" fill={remap("#EF4444")} />
             <line
               x1={dx}
               y1={dy}
               x2={hx}
               y2={hy}
-              stroke={isTwelve ? "#FACC15" : "#F8FAFC"}
+              stroke={isTwelve ? remap("#FACC15") : remap("#F8FAFC")}
               strokeWidth="2.4"
               strokeLinecap="round"
             />
-            <circle cx={dx} cy={dy} r="2.3" fill="#FACC15" />
+            <circle cx={dx} cy={dy} r="2.3" fill={remap("#FACC15")} />
           </g>
         );
       })}
@@ -441,8 +464,8 @@ function ClockSvg({
       className="h-auto select-none"
     >
       <rect x="1" y="1" width="278" height="163" rx="14" fill="#070709" stroke="#27272a" strokeWidth="1.5" />
-      {renderFace(74, 72, front, "FRENTE", "#0f3d7a", "#1e293b")}
-      {renderFace(206, 72, back, "VERSO", "#1e293b", "#0f3d7a")}
+      {renderFace(74, 72, front, "FRENTE", remap("#0f3d7a"), remap("#1e293b"))}
+      {renderFace(206, 72, back, "VERSO", remap("#1e293b"), remap("#0f3d7a"))}
     </svg>
   );
 }
@@ -450,9 +473,11 @@ function ClockSvg({
 function Square1Svg({
   scramble,
   widthPx,
+  remap,
 }: {
   scramble: string;
   widthPx: number;
+  remap: ColorRemap;
 }) {
   const state = useMemo(() => simulateSquare1(scramble), [scramble]);
 
@@ -494,21 +519,21 @@ function Square1Svg({
             <g key={`${prefix}-c-${idx}`}>
               <polygon
                 points={`${cx},${cy} ${fmt(p0)} ${fmt(pTip)} ${fmt(p1)}`}
-                fill={item.piece.topColor}
+                fill={remap(item.piece.topColor)}
                 stroke="#09090b"
                 strokeWidth="1.3"
                 strokeLinejoin="round"
               />
               <polygon
                 points={`${fmt(p0)} ${fmt(o0)} ${fmt(oTip)} ${fmt(pTip)}`}
-                fill={item.piece.sideColors[0]}
+                fill={remap(item.piece.sideColors[0])}
                 stroke="#09090b"
                 strokeWidth="1.1"
                 strokeLinejoin="round"
               />
               <polygon
                 points={`${fmt(pTip)} ${fmt(oTip)} ${fmt(o1)} ${fmt(p1)}`}
-                fill={item.piece.sideColors[1]}
+                fill={remap(item.piece.sideColors[1])}
                 stroke="#09090b"
                 strokeWidth="1.1"
                 strokeLinejoin="round"
@@ -526,14 +551,14 @@ function Square1Svg({
           <g key={`${prefix}-e-${idx}`}>
             <polygon
               points={`${cx},${cy} ${fmt(p0)} ${fmt(p1)}`}
-              fill={item.piece.topColor}
+              fill={remap(item.piece.topColor)}
               stroke="#09090b"
               strokeWidth="1.3"
               strokeLinejoin="round"
             />
             <polygon
               points={`${fmt(p0)} ${fmt(o0)} ${fmt(o1)} ${fmt(p1)}`}
-              fill={item.piece.sideColors[0]}
+              fill={remap(item.piece.sideColors[0])}
               stroke="#09090b"
               strokeWidth="1.1"
               strokeLinejoin="round"
@@ -592,11 +617,16 @@ function Square1Svg({
 function MegaminxSvg({
   scramble,
   widthPx,
+  remap,
 }: {
   scramble: string;
   widthPx: number;
+  remap: ColorRemap;
 }) {
-  const faces = useMemo(() => simulateMegaminx(scramble), [scramble]);
+  const faces = useMemo(
+    () => simulateMegaminx(scramble).map((f) => f.map(remap)),
+    [scramble, remap]
+  );
 
   const pentPt = (
     cx: number,
@@ -787,6 +817,18 @@ export const ScrambleNetDiagram = React.memo(function ScrambleNetDiagram({
   const baseWidth = compact ? 196 : 265;
   const widthPx = Math.round((baseWidth * zoomPercent) / 100);
 
+  // Cores personalizadas (Configurações › Cores do embaralhamento)
+  const colorScheme = useScrambleColorScheme();
+  const colorPuzzle = puzzleKindToColorPuzzle(puzzle);
+  const puzzleColors = colorPuzzle ? colorScheme[colorPuzzle] : null;
+  const remap = useMemo(
+    () =>
+      colorPuzzle && puzzleColors
+        ? buildColorRemap(colorPuzzle, puzzleColors)
+        : identityRemap,
+    [colorPuzzle, puzzleColors]
+  );
+
   return (
     <div className={`flex items-center justify-center ${className}`}>
       {(puzzle === "222" ||
@@ -800,22 +842,23 @@ export const ScrambleNetDiagram = React.memo(function ScrambleNetDiagram({
           scramble={scramble}
           orientation={orientation}
           widthPx={widthPx}
+          remap={remap}
         />
       )}
       {puzzle === "pyram" && (
-        <PyraminxSvg scramble={scramble} widthPx={widthPx} />
+        <PyraminxSvg scramble={scramble} widthPx={widthPx} remap={remap} />
       )}
       {puzzle === "skewb" && (
-        <SkewbSvg scramble={scramble} widthPx={widthPx} />
+        <SkewbSvg scramble={scramble} widthPx={widthPx} remap={remap} />
       )}
       {puzzle === "clock" && (
-        <ClockSvg scramble={scramble} widthPx={widthPx} />
+        <ClockSvg scramble={scramble} widthPx={widthPx} remap={remap} />
       )}
       {puzzle === "sq1" && (
-        <Square1Svg scramble={scramble} widthPx={widthPx} />
+        <Square1Svg scramble={scramble} widthPx={widthPx} remap={remap} />
       )}
       {puzzle === "minx" && (
-        <MegaminxSvg scramble={scramble} widthPx={widthPx} />
+        <MegaminxSvg scramble={scramble} widthPx={widthPx} remap={remap} />
       )}
     </div>
   );

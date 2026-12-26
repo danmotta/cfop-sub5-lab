@@ -11,6 +11,7 @@ import {
   Copy,
   Edit3,
   FileUp,
+  Palette,
   Plus,
   RefreshCw,
   ShieldAlert,
@@ -21,6 +22,7 @@ import {
 import type { MetronomeController } from "@/hooks/useMetronome";
 import { useQiyiTimer } from "@/hooks/useQiyiTimer";
 import type { CsTimerParsedSession } from "@/lib/cstimerImport";
+import { puzzleKindToColorPuzzle } from "@/lib/scrambleColorScheme";
 import {
   clampLayoutToArena,
   getDefaultTimerLayout,
@@ -83,6 +85,11 @@ import { VirtualizedSolveList } from "./timer/VirtualizedSolveList";
 
 const CsTimerImportModal = dynamic(
   () => import("./CsTimerImportModal").then((m) => m.CsTimerImportModal),
+  { ssr: false }
+);
+const ScrambleColorsModal = dynamic(
+  () =>
+    import("./timer/ScrambleColorsModal").then((m) => m.ScrambleColorsModal),
   { ssr: false }
 );
 const TimerSessionPickerModal = dynamic(
@@ -258,6 +265,7 @@ export const TimerTab = React.memo(function TimerTab({
     useState<ScrambleTypeId>("333");
   const [csImportOpen, setCsImportOpen] = useState(false);
   const [sessionPickerOpen, setSessionPickerOpen] = useState(false);
+  const [scrambleColorsOpen, setScrambleColorsOpen] = useState(false);
 
   // Lean Solve detail popup state
   const [selectedSolveId, setSelectedSolveId] = useState<string | null>(null);
@@ -898,7 +906,8 @@ export const TimerTab = React.memo(function TimerTab({
       (inputMode !== "timer" && inputMode !== "qiyi") ||
       selectedSolveId !== null ||
       csImportOpen ||
-      sessionPickerOpen
+      sessionPickerOpen ||
+      scrambleColorsOpen
     ) {
       return;
     }
@@ -1030,6 +1039,7 @@ export const TimerTab = React.memo(function TimerTab({
     selectedSolveId,
     csImportOpen,
     sessionPickerOpen,
+    scrambleColorsOpen,
     startInspection,
     startRunTimer,
     stopInspectionLoop,
@@ -1805,11 +1815,22 @@ export const TimerTab = React.memo(function TimerTab({
                   o === "wca_white_top" ? "cfop_yellow_top" : "wca_white_top"
                 )
               }
-              className="cursor-pointer rounded border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-[10px] font-semibold text-zinc-300 hover:border-zinc-700 hover:text-white"
+              className="min-h-11 cursor-pointer whitespace-nowrap rounded border border-zinc-800 bg-zinc-900 px-3 text-[11px] font-semibold text-zinc-300 hover:border-zinc-700 hover:text-white lg:min-h-7 lg:px-2 lg:text-[10px]"
             >
               {orientation === "wca_white_top"
                 ? "WCA (Branco ↑)"
                 : "CFOP (Amarelo ↑)"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setScrambleColorsOpen(true)}
+              aria-label="Personalizar cores do embaralhamento"
+              title="Cores do embaralhamento"
+              className="flex min-h-11 cursor-pointer items-center gap-1 whitespace-nowrap rounded border border-zinc-800 bg-zinc-900 px-3 text-[11px] font-semibold text-zinc-300 hover:border-zinc-700 hover:text-white lg:min-h-7 lg:px-2 lg:text-[10px]"
+            >
+              <Palette className="h-3 w-3 text-amber-400" />
+              Cores
             </button>
           </div>
         </div>
@@ -2583,6 +2604,19 @@ export const TimerTab = React.memo(function TimerTab({
           onImport={(sessionsToImport, mode) =>
             onImportCsTimer(sessionsToImport, mode, activeSession.id)
           }
+        />
+      )}
+
+      {/* Scramble colors (csTimer › Embaralhamento › Cores) */}
+      {scrambleColorsOpen && (
+        <ScrambleColorsModal
+          orientation={orientation}
+          initialPuzzle={
+            (activeDiagramItem &&
+              puzzleKindToColorPuzzle(activeDiagramItem.puzzle)) ||
+            "cube"
+          }
+          onClose={() => setScrambleColorsOpen(false)}
         />
       )}
 
