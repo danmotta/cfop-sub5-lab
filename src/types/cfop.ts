@@ -177,6 +177,7 @@ export type ScrambleGroupId =
   | "wca"
   | "333_sub"
   | "222_sub"
+  | "big_sub"
   | "minx_sub"
   | "pyram_sub"
   | "skewb_sub"
@@ -217,6 +218,11 @@ export type ScrambleTypeId =
   | "222_eg1"
   | "222_eg2"
   | "222_nobar"
+  // 4x4-7x7 subsets
+  | "444_edges"
+  | "555_edges"
+  | "666_edges"
+  | "777_edges"
   // Megaminx subsets
   | "minx_pll"
   | "minx_ll"
