@@ -13,8 +13,25 @@ import type {
 
 export const maxDuration = 60;
 
-const GEMINI_MODEL = "gemini-3.5-flash";
-const GEMINI_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+const DEFAULT_MODEL_CHAIN = [
+  "gemini-3.6-flash",
+  "gemini-3.5-flash",
+  "gemini-flash-latest",
+];
+
+function getModelCandidates(): string[] {
+  const configured = process.env.GEMINI_MODEL?.trim();
+  const list = configured
+    ? [configured, ...DEFAULT_MODEL_CHAIN]
+    : [...DEFAULT_MODEL_CHAIN];
+  return Array.from(new Set(list));
+}
+
+function buildGeminiEndpoint(model: string): string {
+  return `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+}
+
+const RETRYABLE_MODEL_STATUSES = new Set([404, 500, 503]);
 
 const ALLOWED_PAUSE_KINDS = new Set<VideoPauseKind>([
   "pause",
@@ -231,29 +248,62 @@ export async function POST(req: NextRequest) {
 
   parts.push({ text: buildPrompt(body) });
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 55000);
+  const models = getModelCandidates();
+  const deadlineMs = Date.now() + 55000;
 
   try {
-    const geminiRes = await fetch(`${GEMINI_ENDPOINT}?key=${apiKey}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: controller.signal,
-      body: JSON.stringify({
-        contents: [{ role: "user", parts }],
-        generationConfig: {
-          responseMimeType: "application/json",
-          responseSchema: RESPONSE_SCHEMA,
-          temperature: 0.2,
-        },
-      }),
-    });
+    let geminiRes: Response | null = null;
+    let usedModel = models[0];
+    let lastStatus = 502;
 
-    if (!geminiRes.ok) {
-      const errText = await geminiRes.text().catch(() => "");
-      console.error("[video-analysis] Gemini error:", geminiRes.status, errText);
+    for (let i = 0; i < models.length; i++) {
+      const candidateModel = models[i];
+      const remainingMs = deadlineMs - Date.now();
+      if (remainingMs <= 1500) {
+        const timeoutErr = new Error("Timeout total atingido.");
+        timeoutErr.name = "AbortError";
+        throw timeoutErr;
+      }
 
-      if (geminiRes.status === 429) {
+      const controller = new AbortController();
+      const attemptTimeoutId = setTimeout(
+        () => controller.abort(),
+        remainingMs
+      );
+
+      let res: Response;
+      try {
+        res = await fetch(`${buildGeminiEndpoint(candidateModel)}?key=${apiKey}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            contents: [{ role: "user", parts }],
+            generationConfig: {
+              responseMimeType: "application/json",
+              responseSchema: RESPONSE_SCHEMA,
+              temperature: 0.2,
+            },
+          }),
+        });
+      } finally {
+        clearTimeout(attemptTimeoutId);
+      }
+
+      if (res.ok) {
+        geminiRes = res;
+        usedModel = candidateModel;
+        break;
+      }
+
+      const errText = await res.text().catch(() => "");
+      lastStatus = res.status;
+      console.error(
+        `[video-analysis] Gemini error (${candidateModel}, HTTP ${res.status}):`,
+        errText
+      );
+
+      if (res.status === 429) {
         return NextResponse.json(
           {
             error:
@@ -265,8 +315,8 @@ export async function POST(req: NextRequest) {
 
       if (
         body.mode === "youtube" &&
-        (geminiRes.status === 400 ||
-          geminiRes.status === 403 ||
+        (res.status === 400 ||
+          res.status === 403 ||
           /youtube|video|access|private|unavailable|fetch/i.test(errText))
       ) {
         return NextResponse.json(
@@ -278,14 +328,49 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      const hasNext = i < models.length - 1;
+      if (RETRYABLE_MODEL_STATUSES.has(res.status) && hasNext) {
+        continue;
+      }
+
+      if (res.status === 503) {
+        return NextResponse.json(
+          {
+            error:
+              "Os modelos de IA do Gemini estão com alta demanda temporária. Aguarde alguns segundos e tente novamente.",
+          },
+          { status: 503 }
+        );
+      }
+
+      if (res.status === 404) {
+        return NextResponse.json(
+          {
+            error:
+              "Nenhum modelo de IA configurado está disponível no momento. Revise GEMINI_MODEL nas variáveis de ambiente.",
+          },
+          { status: 502 }
+        );
+      }
+
       return NextResponse.json(
         {
-          error: `Erro na API do Gemini (${geminiRes.status}): ${errText.slice(0, 220) || "Tente novamente em instantes."}`,
+          error: `Erro na API do Gemini (${lastStatus}). Tente novamente em instantes.`,
         },
         { status: 502 }
       );
     }
-    
+
+    if (!geminiRes) {
+      return NextResponse.json(
+        {
+          error:
+            "Não foi possível obter resposta dos modelos de IA do Gemini no momento. Tente novamente.",
+        },
+        { status: 503 }
+      );
+    }
+
     const payload = (await geminiRes.json()) as {
       candidates?: Array<{
         content?: { parts?: Array<{ text?: string }> };
@@ -386,7 +471,7 @@ export async function POST(req: NextRequest) {
         typeof parsed.suggestedReconstruction === "string"
           ? parsed.suggestedReconstruction.trim()
           : "",
-      model: GEMINI_MODEL,
+      model: usedModel,
     };
 
     return NextResponse.json(response);
@@ -407,7 +492,5 @@ export async function POST(req: NextRequest) {
       },
       { status: 500 }
     );
-  } finally {
-    clearTimeout(timeoutId);
   }
 }
