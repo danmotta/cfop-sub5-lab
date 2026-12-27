@@ -261,7 +261,7 @@ export function CaseDrawer({
               {cfopCase.stage}
             </span>
             {cfopCase.isCustomCase && (
-              <span className="rounded border border-violet-400/35 bg-violet-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-violet-300">
+              <span className="rounded border border-sky-400/35 bg-sky-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-300">
                 Custom
               </span>
             )}

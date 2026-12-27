@@ -18,21 +18,27 @@
 | Corpo / Tabela | `--text-body` | `Inter` | `14px / 20px` | `400` | `tabular-nums` em métricas |
 | Metadado / Tag | `--text-meta` | `Inter` | `11px–12px / 16px` | `500` | `tabular-nums` |
 
-## 2. Cores Semânticas & Contraste WCAG AA
-| Token | Hex | Uso | Contraste vs. `#09090b` |
+## 2. Cores Semânticas & Contraste WCAG AA (Paleta Cubo Refinada)
+Baseada nas 6 faces padrão WCA do cubo mágico sobre fundo escuro `#09090b`, seguindo a regra 60–30–10:
+
+| Face / Token | Hex | Papel Semântico | Contraste vs. `#09090b` |
 | :--- | :--- | :--- | :--- |
-| `--color-background` | `#09090b` | Canvas raiz | — |
+| `--color-background` | `#09090b` | Canvas raiz ("plástico preto") | — |
 | `--color-surface-1` | `#111115` | Cards, cabeçalho e painéis | — |
 | `--color-surface-2` | `#18181b` | Botões, inputs e hover | — |
 | `--color-border` | `#27272a` | Divisórias sutis `1px` | — |
 | `--color-border-strong` | `#3f3f46` | Hover / destaque estrutural | — |
-| `--color-foreground` | `#f4f4f5` | Texto principal | `17.9:1` |
+| **Branco (U)** · `--color-foreground` | `#f8fafc` | Texto principal / Cruz | `19.1:1` |
 | `--color-text-secondary` | `#a1a1aa` | Metadados e abas inativas | `7.9:1` |
-| `--color-accent` | `#fbbf24` | Âmbar CuboLab (aba ativa, marca, foco) | `12.0:1` |
-| `--color-on-accent` | `#09090b` | Texto sobre `--color-accent` | `12.0:1` |
-| `--color-focus-ring` | `#fcd34d` | Anel `:focus-visible` `2px` | `13.6:1` |
-| `--color-success` | `#34d399` | Status local/PB/confirmação | `10.1:1` |
-| `--color-danger` | `#fb7185` | DNF / erro / alerta destrutivo | `7.1:1` |
+| **Amarelo (D)** · `--color-accent` | `#facc15` | Ação primária, aba ativa, foco / OLL | `13.4:1` |
+| `--color-on-accent` | `#09090b` | Texto sobre `--color-accent` | `13.4:1` |
+| `--color-focus-ring` | `#fde047` | Anel `:focus-visible` `2px` | `15.4:1` |
+| **Verde (F)** · `--color-success` | `#4ade80` | PB, Pronto, BPA, concluído / F2L | `11.5:1` |
+| **Laranja (L)** · `--color-warning` | `#fb923c` | Penalidade `+2` / atenção na inspeção (8s–12s, 15s–17s) | `8.8:1` |
+| **Vermelho (R)** · `--color-danger` | `#f87171` | DNF, erro crítico / alerta destrutivo | `6.8:1` |
+| **Azul (B)** · `--color-info` | `#60a5fa` | Informação, gráficos, TPS / PLL | `7.8:1` |
+
+Sem `violet-*`, `purple-*`, `indigo-*`, `teal-*` ou `cyan-*` na UI.
 
 ## 3. Espaçamentos (Rampa Fluent 2 `4px`)
 `--space-1: 4px` · `--space-2: 8px` · `--space-3: 12px` · `--space-4: 16px` · `--space-5: 20px` · `--space-6: 24px` · `--space-8: 32px` (micro-ajuste `2px`/`6px` apenas em ícones).

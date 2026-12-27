@@ -63,7 +63,7 @@ export function F2lCombinatorialLab() {
     <div className="space-y-4 rounded-2xl border border-zinc-800/90 bg-zinc-950/80 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <span className="inline-flex items-center gap-1 rounded-full border border-violet-400/30 bg-violet-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-violet-300">
+          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
             <Sparkles className="h-3 w-3" />
             Exercício F1 · Otimização Combinatória F2L
           </span>

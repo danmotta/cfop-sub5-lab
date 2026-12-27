@@ -178,7 +178,7 @@ export const VirtualizedSolveList = React.memo(function VirtualizedSolveList({
                         : isBestSingle
                           ? "text-emerald-400"
                           : solve.penalty === "+2"
-                            ? "text-amber-300"
+                            ? "text-orange-400"
                             : "text-zinc-100"
                     }`}
                   >

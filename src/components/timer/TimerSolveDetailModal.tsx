@@ -347,7 +347,7 @@ export const TimerSolveDetailModal = React.memo(function TimerSolveDetailModal({
                 solve.penalty === "DNF"
                   ? "text-rose-400"
                   : solve.penalty === "+2"
-                    ? "text-amber-300"
+                    ? "text-orange-400"
                     : "text-zinc-50"
               }`}
             >
@@ -444,8 +444,8 @@ export const TimerSolveDetailModal = React.memo(function TimerSolveDetailModal({
                 }
                 className={`cursor-pointer rounded-md px-2.5 py-1 font-mono text-xs font-bold transition ${
                   solve.penalty === "+2"
-                    ? "bg-amber-400 text-zinc-950"
-                    : "text-zinc-400 hover:text-amber-200"
+                    ? "bg-orange-400 text-zinc-950"
+                    : "text-zinc-400 hover:text-orange-300"
                 }`}
               >
                 +2

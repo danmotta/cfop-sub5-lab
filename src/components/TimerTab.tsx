@@ -1581,7 +1581,7 @@ export const TimerTab = React.memo(function TimerTab({
                   <th className="px-1 py-1 text-right font-semibold">melhor</th>
                   <th
                     title="Melhor Média Possível (Best Possible Average)"
-                    className="px-1 py-1 text-right font-semibold text-teal-400/80"
+                    className="px-1 py-1 text-right font-semibold text-emerald-400/80"
                   >
                     BPA
                   </th>
@@ -1626,7 +1626,7 @@ export const TimerTab = React.memo(function TimerTab({
                         row.bpa === "DNF"
                           ? "text-rose-400"
                           : row.bpa !== null && row.bpa !== undefined
-                            ? "text-teal-300"
+                            ? "text-emerald-300"
                             : "text-zinc-600"
                       }`}
                     >
@@ -2075,11 +2075,11 @@ export const TimerTab = React.memo(function TimerTab({
                     : inspSec > 17
                       ? "text-rose-400"
                       : inspSec > 15
-                        ? "text-amber-300"
+                        ? "text-orange-400"
                         : inspSec >= 12
                           ? "text-rose-400"
                           : inspSec >= 8
-                            ? "text-amber-300"
+                            ? "text-orange-400"
                             : "text-sky-200"
                 }`}
               >
@@ -2090,7 +2090,7 @@ export const TimerTab = React.memo(function TimerTab({
                   className={`mt-3 inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-xs font-bold ${
                     inspSec >= 12
                       ? "bg-rose-500/20 text-rose-300"
-                      : "bg-amber-500/20 text-amber-300"
+                      : "bg-orange-500/20 text-orange-300"
                   }`}
                 >
                   <ShieldAlert className="h-3.5 w-3.5" />
@@ -2134,7 +2134,7 @@ export const TimerTab = React.memo(function TimerTab({
                   {showLatestBadges &&
                     shownClockMs > 0 &&
                     latestSolve?.penalty === "+2" && (
-                      <span className="ml-1 text-3xl font-bold text-amber-300 sm:text-5xl">
+                      <span className="ml-1 text-3xl font-bold text-orange-400 sm:text-5xl">
                         +
                       </span>
                     )}
@@ -2168,7 +2168,7 @@ export const TimerTab = React.memo(function TimerTab({
                 (stats.avg1.wpa !== null && stats.avg1.wpa !== undefined) ? (
                   <span className="mt-0.5 text-xs font-semibold text-zinc-400">
                     BPA ({avg1Label}):{" "}
-                    <strong className="text-teal-300">
+                    <strong className="text-emerald-300">
                       {formatMetricMs(stats.avg1.bpa)}
                     </strong>{" "}
                     · WPA ({avg1Label}):{" "}
