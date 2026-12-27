@@ -56,7 +56,44 @@ import {
   type VideoPlayerStageHandle,
 } from "./VideoPlayerStage";
 
-const INLINE_VIDEO_LIMIT_BYTES = 3.8 * 1024 * 1024;
+// Vercel Serverless Functions limit request bodies to 4.5 MB.
+// Base64 inflates binary size by ~33% (4/3), so 3.0 MB raw ≈ 4.0 MB JSON.
+const INLINE_VIDEO_LIMIT_BYTES = 3.0 * 1024 * 1024;
+const MAX_JSON_PAYLOAD_BYTES = 4.2 * 1024 * 1024;
+
+function getUtf8ByteLength(text: string): number {
+  if (typeof TextEncoder !== "undefined") {
+    return new TextEncoder().encode(text).length;
+  }
+  return text.length;
+}
+
+function trimKeyframesToFit(
+  reqPayload: VideoAnalysisApiRequest,
+  maxBytes: number
+): string {
+  let serialized = JSON.stringify(reqPayload);
+  if (
+    getUtf8ByteLength(serialized) <= maxBytes ||
+    !reqPayload.keyframes ||
+    reqPayload.keyframes.length <= 4
+  ) {
+    return serialized;
+  }
+
+  let frames = reqPayload.keyframes;
+  while (frames.length > 4 && getUtf8ByteLength(serialized) > maxBytes) {
+    const nextCount = Math.max(4, Math.floor(frames.length * 0.75));
+    const sampled = [];
+    for (let i = 0; i < nextCount; i++) {
+      const idx = Math.round((i * (frames.length - 1)) / (nextCount - 1));
+      sampled.push(frames[idx]);
+    }
+    frames = sampled;
+    serialized = JSON.stringify({ ...reqPayload, keyframes: frames });
+  }
+  return serialized;
+}
 
 interface VideoSolveAnalyzerProps {
   timerSessions: TimerSession[];
@@ -551,26 +588,95 @@ export function VideoSolveAnalyzer({
         }
       }
 
+      let serializedBody = "";
+      if (reqPayload.mode === "inline_video") {
+        serializedBody = JSON.stringify(reqPayload);
+        if (getUtf8ByteLength(serializedBody) > MAX_JSON_PAYLOAD_BYTES) {
+          const videoEl = playerRef.current?.getVideoElement();
+          if (videoEl) {
+            setAiStatusText(
+              "Vídeo acima do limite de envio direto: extraindo quadros-chave da solve..."
+            );
+            const keyframes = await extractSolveKeyframes(
+              videoEl,
+              analysis.solveStartSec,
+              analysis.solveEndSec,
+              24
+            );
+            reqPayload = {
+              mode: "keyframes",
+              puzzle: analysis.puzzle,
+              puzzleLabel: getPuzzleLabel(analysis.puzzle),
+              phasePresets,
+              scramble: analysis.scramble,
+              solveStartSec: analysis.solveStartSec,
+              solveEndSec: analysis.solveEndSec,
+              keyframes,
+            };
+            serializedBody = trimKeyframesToFit(
+              reqPayload,
+              MAX_JSON_PAYLOAD_BYTES
+            );
+          } else {
+            throw new Error(
+              "O vídeo ultrapassou o limite de envio direto da Vercel (4,5 MB). Aguarde o player carregar para extrair quadros-chave."
+            );
+          }
+        }
+      } else if (reqPayload.mode === "keyframes") {
+        serializedBody = trimKeyframesToFit(
+          reqPayload,
+          MAX_JSON_PAYLOAD_BYTES
+        );
+      } else {
+        serializedBody = JSON.stringify(reqPayload);
+      }
+
+      if (getUtf8ByteLength(serializedBody) > MAX_JSON_PAYLOAD_BYTES) {
+        throw new Error(
+          "O conteúdo extraído do vídeo ainda excedeu o limite de envio (4,5 MB). Marque um trecho menor da solve e tente novamente."
+        );
+      }
+
       setAiStatusText("Aguardando diagnóstico do Gemini...");
       const res = await fetch("/api/video-analysis", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(reqPayload),
+        body: serializedBody,
       });
 
-      const data = (await res.json()) as
-        | VideoAnalysisApiResponse
-        | { error?: string };
+      const rawText = await res.text();
+      let data: VideoAnalysisApiResponse | { error?: string } | null = null;
+      if (rawText) {
+        try {
+          data = JSON.parse(rawText) as
+            | VideoAnalysisApiResponse
+            | { error?: string };
+        } catch {
+          data = null;
+        }
+      }
 
       if (!res.ok) {
+        if (res.status === 413) {
+          throw new Error(
+            "O arquivo enviado excedeu o limite do servidor (4,5 MB). Marque início/fim da solve ou envie um clipe mais leve."
+          );
+        }
         throw new Error(
-          "error" in data && data.error
+          data && "error" in data && data.error
             ? data.error
-            : `Falha na análise (${res.status}).`
+            : `Falha na análise (HTTP ${res.status}).`
         );
       }
 
-      const ai = data as VideoAnalysisApiResponse;
+      if (!data || !("phases" in data)) {
+        throw new Error(
+          "O servidor retornou uma resposta inesperada. Tente novamente em instantes."
+        );
+      }
+
+      const ai = data;
       const highlights: Record<string, string> = {};
       const nextPhases: VideoPhaseMark[] = ai.phases.map((p, idx) => {
         if (p.highlight) highlights[p.key] = p.highlight;

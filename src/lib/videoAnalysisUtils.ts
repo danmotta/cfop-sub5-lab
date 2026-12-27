@@ -506,7 +506,8 @@ export async function extractSolveKeyframes(
   const step = count > 1 ? (safeEnd - safeStart) / (count - 1) : 0;
 
   const maxW = 480;
-  const scale = Math.min(1, maxW / videoEl.videoWidth);
+  const maxH = 640;
+  const scale = Math.min(1, maxW / videoEl.videoWidth, maxH / videoEl.videoHeight);
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(160, Math.round(videoEl.videoWidth * scale));
   canvas.height = Math.max(90, Math.round(videoEl.videoHeight * scale));
