@@ -1,10 +1,31 @@
 @import "tailwindcss";
 
 @theme inline {
+  /* Cores semânticas — CuboLab (Fluent 2 + IBM Carbon Productive) */
   --color-background: #09090b;
   --color-foreground: #f4f4f5;
+  --color-surface-1: #111115;
+  --color-surface-2: #18181b;
+  --color-border-subtle: #27272a;
+  --color-border-strong: #3f3f46;
+  --color-text-secondary: #a1a1aa;
+  --color-accent: #fbbf24;
+  --color-on-accent: #09090b;
+  --color-focus-ring: #fcd34d;
+  --color-success: #34d399;
+  --color-danger: #fb7185;
+
+  /* Tipografia */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+
+  /* Shape Tokens (Fluent 2) */
+  --radius-control: 0.5rem;
+  --radius-card: 0.75rem;
+  --radius-panel: 1rem;
+
+  /* Elevação */
+  --shadow-popover: 0 4px 12px rgba(0, 0, 0, 0.45), 0 12px 28px rgba(0, 0, 0, 0.35);
 }
 
 * {
@@ -13,8 +34,24 @@
 
 html,
 body {
-  background-color: #09090b;
-  color: #f4f4f5;
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+}
+
+/* Fluent 2 accessible focus ring */
+:where(a, button, input, select, textarea, [role="tab"], [role="button"]):focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Hidden scrollbar for horizontal mobile tab strips */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Custom subtle dark scrollbars */
@@ -24,14 +61,14 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #09090b;
+  background: var(--color-background);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #27272a;
+  background: var(--color-border-subtle);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3f3f46;
+  background: var(--color-border-strong);
 }

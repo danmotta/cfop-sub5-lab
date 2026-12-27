@@ -78,12 +78,12 @@ export const TimerToolbar = React.memo(function TimerToolbar({
   return (
     <section className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-zinc-800/90 bg-zinc-950/85 px-3.5 py-2.5">
       {/* Input Mode + WCA Event */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
         <div className="inline-flex rounded-xl border border-zinc-800 bg-zinc-900 p-0.5">
           <button
             type="button"
             onClick={() => onChangeInputMode("timer")}
-            className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+            className={`inline-flex min-h-11 lg:min-h-7 cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
               inputMode === "timer"
                 ? "bg-amber-400 text-zinc-950"
                 : "text-zinc-400 hover:text-zinc-200"
@@ -95,7 +95,7 @@ export const TimerToolbar = React.memo(function TimerToolbar({
           <button
             type="button"
             onClick={() => onChangeInputMode("manual")}
-            className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+            className={`inline-flex min-h-11 lg:min-h-7 cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
               inputMode === "manual"
                 ? "bg-amber-400 text-zinc-950"
                 : "text-zinc-400 hover:text-zinc-200"
@@ -107,9 +107,9 @@ export const TimerToolbar = React.memo(function TimerToolbar({
           <button
             type="button"
             onClick={() => onChangeInputMode("qiyi")}
-            className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+            className={`inline-flex min-h-11 lg:min-h-7 cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
               inputMode === "qiyi"
-                ? "bg-emerald-400 text-zinc-950"
+                ? "bg-emerald-400 text-emerald-950"
                 : "text-zinc-400 hover:text-zinc-200"
             }`}
           >
@@ -132,7 +132,7 @@ export const TimerToolbar = React.memo(function TimerToolbar({
             }
           }}
           aria-label="Grupo de eventos WCA"
-          className="rounded-xl border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-amber-200 focus:border-amber-400 focus:outline-none"
+          className="min-h-11 lg:min-h-8 w-full sm:w-auto max-w-full min-w-0 rounded-xl border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-base lg:text-xs font-semibold text-amber-200 focus:border-amber-400 focus:outline-none"
         >
           {SCRAMBLE_GROUPS.map((g) => (
             <option key={g.id} value={g.id}>
@@ -149,7 +149,7 @@ export const TimerToolbar = React.memo(function TimerToolbar({
             })
           }
           aria-label="Modalidade / Subset de embaralhamento"
-          className="rounded-xl border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-zinc-100 focus:border-amber-400 focus:outline-none"
+          className="min-h-11 lg:min-h-8 w-full sm:w-auto max-w-full min-w-0 rounded-xl border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-base lg:text-xs font-semibold text-zinc-100 focus:border-amber-400 focus:outline-none"
         >
           {typesInCurrentGroup.map((t) => (
             <option key={t.id} value={t.id}>
@@ -162,7 +162,7 @@ export const TimerToolbar = React.memo(function TimerToolbar({
           type="button"
           aria-pressed={wcaInspection}
           onClick={onToggleWcaInspection}
-          className={`cursor-pointer rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
+          className={`min-h-11 lg:min-h-8 cursor-pointer rounded-xl border px-3 lg:px-2.5 py-1.5 text-xs font-semibold transition ${
             wcaInspection
               ? "border-sky-400/50 bg-sky-500/15 text-sky-200"
               : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200"
@@ -175,7 +175,7 @@ export const TimerToolbar = React.memo(function TimerToolbar({
           type="button"
           aria-pressed={focusMode}
           onClick={onToggleFocusMode}
-          className={`inline-flex cursor-pointer items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
+          className={`inline-flex min-h-11 lg:min-h-8 cursor-pointer items-center gap-1 rounded-xl border px-3 lg:px-2.5 py-1.5 text-xs font-semibold transition ${
             focusMode
               ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-200"
               : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200"
@@ -210,7 +210,7 @@ export const TimerToolbar = React.memo(function TimerToolbar({
               type="button"
               aria-pressed={visible}
               onClick={() => onToggleModule(id)}
-              className={`cursor-pointer rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
+              className={`min-h-11 lg:min-h-7 cursor-pointer rounded-lg border px-2.5 lg:px-2 py-1 text-xs lg:text-[11px] font-semibold transition ${
                 visible
                   ? "border-amber-400/45 bg-amber-400/15 text-amber-200"
                   : "border-zinc-800 bg-zinc-900 text-zinc-500 hover:text-zinc-200"
@@ -230,7 +230,7 @@ export const TimerToolbar = React.memo(function TimerToolbar({
               ? "Destravar módulos para mover e redimensionar"
               : "Travar posições dos módulos"
           }
-          className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
+          className={`inline-flex min-h-11 lg:min-h-7 cursor-pointer items-center gap-1 rounded-lg border px-2.5 lg:px-2 py-1 text-xs lg:text-[11px] font-semibold transition ${
             layout.locked
               ? "border-rose-400/40 bg-rose-500/15 text-rose-200"
               : "border-emerald-400/40 bg-emerald-500/15 text-emerald-200"
@@ -253,7 +253,7 @@ export const TimerToolbar = React.memo(function TimerToolbar({
           type="button"
           onClick={onResetLayout}
           title="Restaurar disposição padrão (csTimer)"
-          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2 py-1 text-[11px] font-semibold text-zinc-300 hover:border-zinc-700 hover:text-white"
+          className="inline-flex min-h-11 lg:min-h-7 cursor-pointer items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 lg:px-2 py-1 text-xs lg:text-[11px] font-semibold text-zinc-300 hover:border-zinc-700 hover:text-white"
         >
           <RotateCcw className="h-3 w-3" />
           Resetar
