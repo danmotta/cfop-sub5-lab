@@ -231,19 +231,64 @@ export function CfopDiagnosticsPanel({
 
   return (
     <div className="space-y-6">
-      {/* Section 1: Kinematic Profiles & T = STM / TPS */}
+      {/* Friendly 4-Step Method Strip */}
+      <section className="rounded-2xl border border-amber-400/25 bg-gradient-to-br from-amber-500/10 via-zinc-950 to-zinc-950 p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-bold text-zinc-100 sm:text-base">
+              Como baixar seus tempos em 4 passos simples
+            </h2>
+            <p className="mt-0.5 text-xs text-zinc-400">
+              Você não precisa decorar tudo de uma vez: siga este ciclo curto de 10 minutos por dia.
+            </p>
+          </div>
+          {onOpenTutorial && (
+            <button
+              type="button"
+              onClick={onOpenTutorial}
+              className="inline-flex min-h-11 lg:min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-amber-300 transition hover:border-amber-400/50"
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+              <span>Entender o método</span>
+            </button>
+          )}
+        </div>
+        <div className="mt-3.5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { step: "1", title: "Meça suas fases", desc: "Descubra onde vai mais tempo (Cruz, F2L, OLL ou PLL)." },
+            { step: "2", title: "Aqueça 5 min", desc: "Solte os dedos ou firme o ritmo no metrônomo." },
+            { step: "3", title: "Ataque o gargalo", desc: "Treine só a etapa que mais pesa no seu tempo." },
+            { step: "4", title: "Teste no Timer", desc: "Valide a evolução em 5 ou 12 solves completas." },
+          ].map((item) => (
+            <div
+              key={item.step}
+              className="flex items-start gap-2.5 rounded-xl border border-zinc-800/80 bg-zinc-900/60 p-3"
+            >
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-amber-400 font-mono text-xs font-extrabold text-zinc-950">
+                {item.step}
+              </span>
+              <div>
+                <div className="text-xs font-bold text-zinc-100">{item.title}</div>
+                <div className="mt-0.5 text-[11px] leading-relaxed text-zinc-400">{item.desc}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Section 1: Pace & Efficiency */}
       <section className="rounded-2xl border border-zinc-800/90 bg-zinc-950/80 p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-base font-bold tracking-tight text-zinc-100">
-              Dinâmica Cinemática · Sub-10 → Sub-5
+              Seu Ritmo &amp; Eficiência
             </h2>
             <p className="mt-0.5 text-xs text-zinc-400">
-              Equação fundamental:{" "}
+              Menos giros ou giros mais contínuos derrubam seu tempo (
               <code className="rounded bg-zinc-900 px-1.5 py-0.5 font-mono text-amber-300">
                 T = STM / TPS
-              </code>{" "}
-              · Reduzir STM (combinatória) ou elevar TPS contínuo sem pausas.
+              </code>
+              ).
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -628,6 +673,33 @@ export function CfopDiagnosticsPanel({
         </div>
 
         <div className="mt-4 rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
+          {(() => {
+            const weekDone = activeWeekSpec.blocks.filter((b) =>
+              Boolean(curriculum.completedBlocks[b.id])
+            ).length;
+            const weekTotal = activeWeekSpec.blocks.length;
+            const weekPct =
+              weekTotal > 0 ? Math.round((weekDone / weekTotal) * 100) : 0;
+            return (
+              <div className="mb-3 rounded-lg border border-zinc-800/80 bg-zinc-950/70 p-3">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-zinc-300">
+                    Progresso da Semana {activeWeekSpec.week}
+                  </span>
+                  <span className="font-mono font-bold tabular-nums text-sky-300">
+                    {weekDone}/{weekTotal} blocos ({weekPct}%)
+                  </span>
+                </div>
+                <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-zinc-800">
+                  <div
+                    className="h-full rounded-full bg-sky-400 transition-all duration-300"
+                    style={{ width: `${weekPct}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })()}
+
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-sm font-bold text-zinc-100">
               {activeWeekSpec.title}

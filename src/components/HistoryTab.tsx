@@ -14,14 +14,19 @@ import {
 } from "lucide-react";
 import { DRILL_CATEGORIES } from "@/data/drillsData";
 import { formatTimeMs } from "@/lib/cubeUtils";
+import { computeGamificationSummary } from "@/lib/gamification";
 import { computeSessionStats, formatMetricMs } from "@/lib/timerUtils";
 import type {
   CfopCase,
   DrillCategory,
+  F2lCase,
   TimerSession,
+  TrainingCurriculumState,
   TrainingSession,
+  TwoSidedPllCaseStat,
 } from "@/types/cfop";
 import { CaseDiagram } from "./CaseDiagram";
+import { GamificationHeaderStrip } from "./session/GamificationHeaderStrip";
 import { SessionTrendChart } from "./SessionTrendChart";
 import { STATUS_CONFIG } from "./StatusPill";
 import { TimerTrendChart } from "./TimerTrendChart";
@@ -29,6 +34,9 @@ import { TimerTrendChart } from "./TimerTrendChart";
 interface HistoryTabProps {
   sessions: TrainingSession[];
   cases: CfopCase[];
+  f2lCases?: F2lCase[];
+  trainingCurriculum?: TrainingCurriculumState;
+  twoSidedPllStats?: Record<string, TwoSidedPllCaseStat>;
   timerSessions: TimerSession[];
   activeTimerSessionId: string;
   onDeleteSession: (id: string) => void;
@@ -39,12 +47,25 @@ interface HistoryTabProps {
 export function HistoryTab({
   sessions,
   cases,
+  f2lCases = [],
+  trainingCurriculum,
+  twoSidedPllStats = {},
   timerSessions,
   activeTimerSessionId,
   onDeleteSession,
   onOpenCase,
   onStartRecommendedSession,
 }: HistoryTabProps) {
+  const gamification = useMemo(() => {
+    if (!trainingCurriculum) return null;
+    return computeGamificationSummary({
+      sessions,
+      cases,
+      f2lCases,
+      trainingCurriculum,
+      twoSidedPllStats,
+    });
+  }, [sessions, cases, f2lCases, trainingCurriculum, twoSidedPllStats]);
   const [selectedTimerId, setSelectedTimerId] =
     useState<string>(activeTimerSessionId);
 
@@ -125,6 +146,8 @@ export function HistoryTab({
 
   return (
     <div className="space-y-6">
+      {gamification && <GamificationHeaderStrip summary={gamification} />}
+
       {/* 3x3 Full-Solve Timer Evolution Section */}
       {inspectedTimerSession && timerStats && (
         <section className="space-y-4 rounded-2xl border border-zinc-800/90 bg-zinc-950/70 p-5">

@@ -1,9 +1,10 @@
 "use client";
 
 import React from "react";
-import { CheckCircle2, Save } from "lucide-react";
+import { CheckCircle2, Save, Sparkles, TrendingUp } from "lucide-react";
 import type { DrillCategoryMeta } from "@/data/drillsData";
 import { formatTimeMs } from "@/lib/cubeUtils";
+import type { SessionComparison } from "@/lib/gamification";
 import type { SessionAttempt } from "@/types/cfop";
 
 interface SessionStatsSummary {
@@ -18,6 +19,7 @@ interface SessionSummaryViewProps {
   durationMinutes: 5 | 8 | 10;
   sessionStats: SessionStatsSummary;
   attempts: SessionAttempt[];
+  comparison?: SessionComparison;
   onDiscard: () => void;
   onSaveAndExit: () => void;
 }
@@ -27,19 +29,65 @@ export const SessionSummaryView = React.memo(function SessionSummaryView({
   durationMinutes,
   sessionStats,
   attempts,
+  comparison,
   onDiscard,
   onSaveAndExit,
 }: SessionSummaryViewProps) {
+  const cleanCount = attempts.filter((a) => a.quality === "clean").length;
+
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="rounded-2xl border border-zinc-800 bg-zinc-950/90 p-6">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs font-semibold text-emerald-300">
-          <CheckCircle2 className="h-3.5 w-3.5" />
-          Micro-Sessão Concluída
-        </span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs font-semibold text-emerald-300">
+            <CheckCircle2 className="h-3.5 w-3.5" />
+            Bloco Concluído
+          </span>
+          {comparison && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/15 px-3 py-1 font-mono text-xs font-bold text-amber-300">
+              <Sparkles className="h-3.5 w-3.5" />
+              +{comparison.sessionXp} XP
+            </span>
+          )}
+        </div>
         <h2 className="mt-2 text-2xl font-bold text-zinc-50">
-          Resumo · {categoryMeta.title}
+          Bom treino! · {categoryMeta.title}
         </h2>
+        <p className="mt-1 text-xs text-zinc-400">
+          Você completou {sessionStats.totalReps}{" "}
+          {sessionStats.totalReps === 1 ? "repetição" : "repetições"} ({cleanCount}{" "}
+          {cleanCount === 1 ? "limpa" : "limpas"}). Salve no histórico para manter sua sequência de dias.
+        </p>
+
+        {comparison &&
+          (comparison.isNewBestTps ||
+            (comparison.hasPrevious &&
+              comparison.cleanDeltaPct !== null &&
+              comparison.cleanDeltaPct !== 0)) && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              {comparison.isNewBestTps && (
+                <span className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-400/15 px-3 py-1.5 text-xs font-semibold text-amber-200">
+                  <TrendingUp className="h-3.5 w-3.5" />
+                  Novo recorde de TPS nesta categoria!
+                </span>
+              )}
+              {comparison.hasPrevious &&
+                comparison.cleanDeltaPct !== null &&
+                comparison.cleanDeltaPct > 0 && (
+                  <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200">
+                    +{comparison.cleanDeltaPct}% mais limpo que da última vez
+                  </span>
+                )}
+              {comparison.hasPrevious &&
+                comparison.tpsDelta !== null &&
+                comparison.tpsDelta > 0 &&
+                !comparison.isNewBestTps && (
+                  <span className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-xs font-semibold text-amber-200">
+                    +{comparison.tpsDelta} TPS em relação ao último bloco
+                  </span>
+                )}
+            </div>
+          )}
 
         <div className="mt-5 grid grid-cols-2 gap-3.5 sm:grid-cols-4">
           <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 text-center">
@@ -64,7 +112,7 @@ export const SessionSummaryView = React.memo(function SessionSummaryView({
             <div className="text-xs text-zinc-400">
               {sessionStats.avgTps ? "TPS Médio" : "Duração"}
             </div>
-            <div className="mt-1 font-mono text-2xl font-bold text-violet-300">
+            <div className="mt-1 font-mono text-2xl font-bold tabular-nums text-zinc-100">
               {sessionStats.avgTps ? `${sessionStats.avgTps}` : `${durationMinutes}m`}
             </div>
           </div>
@@ -85,7 +133,7 @@ export const SessionSummaryView = React.memo(function SessionSummaryView({
                 </div>
                 <div className="flex items-center gap-2.5">
                   {a.tps && (
-                    <span className="font-mono text-violet-300">{a.tps} TPS</span>
+                    <span className="font-mono text-amber-300">{a.tps} TPS</span>
                   )}
                   <span className="font-mono font-bold text-zinc-100">
                     {formatTimeMs(a.timeMs)}

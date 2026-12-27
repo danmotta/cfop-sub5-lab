@@ -16,6 +16,10 @@ import {
   buildDailyPrescription,
   type DailyPrescriptionBlock,
 } from "@/lib/dailyPrescription";
+import {
+  computeGamificationSummary,
+  computeSessionComparison,
+} from "@/lib/gamification";
 import type { MetronomeController } from "@/hooks/useMetronome";
 import { solveAllSixCrosses } from "@/lib/crossSolver";
 import { findLegacyCaseIdForScdb } from "@/lib/speedcubedbCatalog";
@@ -25,6 +29,7 @@ import type {
   CaseStatus,
   CfopCase,
   DrillCategory,
+  F2lCase,
   GrimoireDrillTarget,
   MetronomeSettings,
   ScdbCaseOverride,
@@ -35,6 +40,7 @@ import type {
 } from "@/types/cfop";
 import { MetronomeWidget } from "./MetronomeWidget";
 import { ActiveExerciseRunner } from "./session/ActiveExerciseRunner";
+import { GamificationHeaderStrip } from "./session/GamificationHeaderStrip";
 import { SessionExerciseConfig } from "./session/SessionExerciseConfig";
 import { SessionSummaryView } from "./session/SessionSummaryView";
 
@@ -83,6 +89,8 @@ export type SessionSubTab =
 
 interface SessionTabProps {
   cases: CfopCase[];
+  f2lCases?: F2lCase[];
+  sessions?: TrainingSession[];
   scdbOverrides: Record<string, ScdbCaseOverride>;
   trainingCurriculum: TrainingCurriculumState;
   twoSidedPllStats: Record<string, TwoSidedPllCaseStat>;
@@ -127,6 +135,8 @@ const CLASSIC_IDS: DrillCategory[] = [
 
 export function SessionTab({
   cases,
+  f2lCases = [],
+  sessions = [],
   trainingCurriculum,
   twoSidedPllStats,
   metronomeSettings,
@@ -669,6 +679,44 @@ export function SessionTab({
     [trainingCurriculum, twoSidedPllStats]
   );
 
+  const gamification = useMemo(
+    () =>
+      computeGamificationSummary({
+        sessions,
+        cases,
+        f2lCases,
+        trainingCurriculum,
+        twoSidedPllStats,
+        prescription: dailyPrescription,
+      }),
+    [
+      sessions,
+      cases,
+      f2lCases,
+      trainingCurriculum,
+      twoSidedPllStats,
+      dailyPrescription,
+    ]
+  );
+
+  const sessionComparison = useMemo(
+    () =>
+      computeSessionComparison(
+        selectedCategory,
+        attempts,
+        sessionStats.cleanRate,
+        sessionStats.avgTps,
+        sessions
+      ),
+    [
+      selectedCategory,
+      attempts,
+      sessionStats.cleanRate,
+      sessionStats.avgTps,
+      sessions,
+    ]
+  );
+
   const handleLaunchPrescriptionBlock = useCallback(
     (block: DailyPrescriptionBlock) => {
       if (block.suggestedBpm) {
@@ -703,17 +751,17 @@ export function SessionTab({
           [
             {
               id: "diagnostics" as const,
-              label: "Diagnóstico & Plano (3 Sem)",
+              label: "Plano & Metas",
               icon: Activity,
             },
             {
               id: "exercises" as const,
-              label: "Exercícios (M1–M4 · C1–C3 · I1–I2 · F1)",
+              label: "Treino Guiado",
               icon: Zap,
             },
             {
               id: "two_sided_pll" as const,
-              label: "2-Sided PLL (C4)",
+              label: "Reconhecer PLL",
               icon: Target,
             },
             {
@@ -723,7 +771,7 @@ export function SessionTab({
             },
             {
               id: "phase_drills" as const,
-              label: "Phase Drills & WCA",
+              label: "Fases & Simulação",
               icon: Layers,
             },
           ] as const
@@ -735,7 +783,7 @@ export function SessionTab({
               key={tab.id}
               type="button"
               onClick={() => setSubTab(tab.id)}
-              className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold whitespace-nowrap transition ${
+              className={`inline-flex min-h-11 lg:min-h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold whitespace-nowrap transition ${
                 active
                   ? "bg-amber-400 text-zinc-950 shadow-sm"
                   : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100"
@@ -749,19 +797,23 @@ export function SessionTab({
         <button
           type="button"
           onClick={() => openTutorial("overview")}
-          className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900/90 px-3 py-2 text-xs font-bold whitespace-nowrap text-amber-300 transition hover:border-amber-400/50 hover:bg-zinc-900"
-          title="Abrir tutorial geral e dos módulos da Sessão Focada"
+          className="inline-flex min-h-11 lg:min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900/90 px-3 py-2 text-xs font-bold whitespace-nowrap text-amber-300 transition hover:border-amber-400/50 hover:bg-zinc-900"
+          title="Abrir guia simples do método e dos módulos"
         >
           <BookOpen className="h-3.5 w-3.5 shrink-0" />
-          <span>Tutorial</span>
+          <span>Guia</span>
         </button>
       </nav>
 
-      {/* Dockable Shared Metronome Widget (visible across Sessão Focada) */}
+      {/* Gamification Overview Strip */}
+      <GamificationHeaderStrip summary={gamification} />
+
+      {/* Dockable Shared Metronome Widget (compact by default to reduce clutter) */}
       <MetronomeWidget
         settings={metronomeSettings}
         onUpdate={onUpdateMetronome}
         controller={metronome}
+        compact
       />
 
       {/* SUB-TAB 1: DIAGNOSTICS & 3-WEEK CURRICULUM */}
@@ -832,6 +884,7 @@ export function SessionTab({
             handleStartSession();
           }}
           dailyPrescription={dailyPrescription}
+          completedDailyBlockIds={gamification.completedDailyBlockIds}
           onLaunchPrescriptionBlock={handleLaunchPrescriptionBlock}
           onOpenMethodGuide={() => openTutorial("method")}
           onOpenTutorial={() => openTutorial("exercises")}
@@ -845,6 +898,7 @@ export function SessionTab({
           durationMinutes={durationMinutes}
           sessionStats={sessionStats}
           attempts={attempts}
+          comparison={sessionComparison}
           onDiscard={() => setPhase("config")}
           onSaveAndExit={handleSaveAndExit}
         />

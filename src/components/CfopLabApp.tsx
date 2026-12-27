@@ -517,6 +517,8 @@ export function CfopLabApp() {
             {activeTab === "session" && (
               <SessionTab
                 cases={cases}
+                f2lCases={f2lCases}
+                sessions={sessions}
                 scdbOverrides={scdbOverrides}
                 trainingCurriculum={trainingCurriculum}
                 twoSidedPllStats={twoSidedPllStats}
@@ -547,6 +549,9 @@ export function CfopLabApp() {
               <HistoryTab
                 sessions={sessions}
                 cases={cases}
+                f2lCases={f2lCases}
+                trainingCurriculum={trainingCurriculum}
+                twoSidedPllStats={twoSidedPllStats}
                 timerSessions={timerSessions}
                 activeTimerSessionId={activeTimerSessionId}
                 onDeleteSession={deleteSession}
