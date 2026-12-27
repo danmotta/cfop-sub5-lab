@@ -1,14 +1,86 @@
-import type { AttemptQuality, CaseStatus, DrillStats } from "@/types/cfop";
+import type {
+  AttemptQuality,
+  CaseStatus,
+  DrillStats,
+  TargetProfileId,
+} from "@/types/cfop";
 
 export const SPACED_REVIEW_DAYS = 14;
 export const MS_PER_DAY = 86_400_000;
 export const CLEAN_STREAK_TO_REVIEWING = 2;
 export const CLEAN_STREAK_TO_MASTERED = 3;
 
+export const STATUS_PROMOTION_LABELS: Record<CaseStatus, string> = {
+  nao_iniciado: "Não iniciado",
+  aprendendo: "Aprendendo",
+  revisando: "Revisando",
+  dominado: "Dominado",
+};
+
+const SUGGESTED_TARGET_MS_TABLE: Record<
+  "OLL" | "PLL" | "F2L" | "DEFAULT",
+  Record<TargetProfileId, number>
+> = {
+  OLL: {
+    sub30: 3600,
+    sub20: 2600,
+    sub15: 2000,
+    sub10: 1400,
+    sub7: 1000,
+    sub5: 750,
+  },
+  PLL: {
+    sub30: 4200,
+    sub20: 3000,
+    sub15: 2500,
+    sub10: 1700,
+    sub7: 1200,
+    sub5: 900,
+  },
+  F2L: {
+    sub30: 3800,
+    sub20: 2900,
+    sub15: 2500,
+    sub10: 1600,
+    sub7: 1100,
+    sub5: 800,
+  },
+  DEFAULT: {
+    sub30: 4000,
+    sub20: 3000,
+    sub15: 2400,
+    sub10: 1700,
+    sub7: 1200,
+    sub5: 900,
+  },
+};
+
+/**
+ * Meta sugerida de tempo (em ms) para considerar o caso automático ("Dominado"),
+ * derivada da faixa selecionada (ou Sub-15 como referência inicial).
+ */
+export function getSuggestedTargetExecMs(
+  stageOrSet: string,
+  profileId?: TargetProfileId | null
+): number {
+  const key = stageOrSet.trim().toUpperCase();
+  const bucket: "OLL" | "PLL" | "F2L" | "DEFAULT" =
+    key === "OLL" || key.startsWith("OLL")
+      ? "OLL"
+      : key === "PLL" || key.startsWith("PLL")
+        ? "PLL"
+        : key === "F2L" || key.startsWith("F2L")
+          ? "F2L"
+          : "DEFAULT";
+  const resolvedProfile: TargetProfileId = profileId ?? "sub15";
+  return SUGGESTED_TARGET_MS_TABLE[bucket][resolvedProfile];
+}
+
 export interface PracticeOutcome {
   nextStatus: CaseStatus;
   nextStats: DrillStats;
   promoted: boolean;
+  blockedByTargetMs?: boolean;
 }
 
 /**
@@ -20,7 +92,8 @@ export function computeNextPracticeOutcome(
   prevStats: DrillStats | undefined,
   timeMs: number,
   quality: AttemptQuality = "clean",
-  nowIso: string = new Date().toISOString()
+  nowIso: string = new Date().toISOString(),
+  suggestedTargetExecMs?: number
 ): PracticeOutcome {
   const base: DrillStats = prevStats ?? {
     attempts: 0,
@@ -51,7 +124,10 @@ export function computeNextPracticeOutcome(
 
   let nextStatus: CaseStatus = currentStatus;
   let promoted = false;
+  let blockedByTargetMs = false;
   let finalCleanStreak = cleanStreak;
+
+  const effectiveTargetMs = base.targetExecMs ?? suggestedTargetExecMs;
 
   if (currentStatus === "nao_iniciado") {
     nextStatus = "aprendendo";
@@ -69,14 +145,26 @@ export function computeNextPracticeOutcome(
     currentStatus === "revisando" &&
     cleanStreak >= CLEAN_STREAK_TO_MASTERED
   ) {
-    nextStatus = "dominado";
-    promoted = true;
-    finalCleanStreak = cleanStreak;
+    if (
+      typeof effectiveTargetMs === "number" &&
+      effectiveTargetMs > 0 &&
+      (nextBest === null || nextBest > effectiveTargetMs)
+    ) {
+      nextStatus = "revisando";
+      promoted = false;
+      blockedByTargetMs = true;
+      finalCleanStreak = cleanStreak;
+    } else {
+      nextStatus = "dominado";
+      promoted = true;
+      finalCleanStreak = cleanStreak;
+    }
   }
 
   return {
     nextStatus,
     promoted,
+    ...(blockedByTargetMs ? { blockedByTargetMs: true } : {}),
     nextStats: {
       attempts: nextAttempts,
       bestMs: nextBest,
@@ -84,6 +172,9 @@ export function computeNextPracticeOutcome(
       lastPracticedAt: nowIso,
       cleanStreak: finalCleanStreak,
       failStreak,
+      ...(typeof base.targetExecMs === "number" && base.targetExecMs > 0
+        ? { targetExecMs: base.targetExecMs }
+        : {}),
     },
   };
 }

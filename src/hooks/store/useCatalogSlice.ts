@@ -161,7 +161,12 @@ export function useCatalogSlice() {
   );
 
   const recordCaseAttempt = useCallback(
-    (caseId: string, timeMs: number, quality: AttemptQuality = "clean") => {
+    (
+      caseId: string,
+      timeMs: number,
+      quality: AttemptQuality = "clean",
+      suggestedTargetExecMs?: number
+    ) => {
       setCases((prev) =>
         prev.map((c) => {
           if (c.id !== caseId) return c;
@@ -169,7 +174,9 @@ export function useCatalogSlice() {
             c.status,
             c.drillStats,
             timeMs,
-            quality
+            quality,
+            undefined,
+            suggestedTargetExecMs
           );
           return {
             ...c,
@@ -182,13 +189,39 @@ export function useCatalogSlice() {
     []
   );
 
+  const setCaseTargetExecMs = useCallback(
+    (caseId: string, targetExecMs: number | undefined) => {
+      setCases((prev) =>
+        prev.map((c) => {
+          if (c.id !== caseId) return c;
+          const nextStats = { ...c.drillStats };
+          if (typeof targetExecMs === "number" && targetExecMs > 0) {
+            nextStats.targetExecMs = Math.round(targetExecMs);
+          } else {
+            delete nextStats.targetExecMs;
+          }
+          return { ...c, drillStats: nextStats };
+        })
+      );
+    },
+    []
+  );
+
   const resetCaseStats = useCallback((caseId: string) => {
     setCases((prev) =>
       prev.map((c) =>
         c.id === caseId
           ? {
               ...c,
-              drillStats: { attempts: 0, bestMs: null, avgMs: null },
+              drillStats: {
+                attempts: 0,
+                bestMs: null,
+                avgMs: null,
+                ...(typeof c.drillStats.targetExecMs === "number" &&
+                c.drillStats.targetExecMs > 0
+                  ? { targetExecMs: c.drillStats.targetExecMs }
+                  : {}),
+              },
             }
           : c
       )
@@ -252,7 +285,12 @@ export function useCatalogSlice() {
   }, []);
 
   const recordF2lCaseAttempt = useCallback(
-    (caseId: string, timeMs: number, quality: AttemptQuality = "clean") => {
+    (
+      caseId: string,
+      timeMs: number,
+      quality: AttemptQuality = "clean",
+      suggestedTargetExecMs?: number
+    ) => {
       const nowIso = new Date().toISOString();
       setF2lCases((prev) =>
         prev.map((c) => {
@@ -262,7 +300,8 @@ export function useCatalogSlice() {
             c.drillStats,
             timeMs,
             quality,
-            nowIso
+            nowIso,
+            suggestedTargetExecMs
           );
           return {
             ...c,
@@ -281,7 +320,8 @@ export function useCatalogSlice() {
             existing.drillStats,
             timeMs,
             quality,
-            nowIso
+            nowIso,
+            suggestedTargetExecMs
           );
           return {
             ...prev,
@@ -290,6 +330,44 @@ export function useCatalogSlice() {
               status: nextStatus,
               drillStats: nextStats,
             },
+          };
+        });
+      }
+    },
+    []
+  );
+
+  const setF2lCaseTargetExecMs = useCallback(
+    (caseId: string, targetExecMs: number | undefined) => {
+      const cleanMs =
+        typeof targetExecMs === "number" && targetExecMs > 0
+          ? Math.round(targetExecMs)
+          : undefined;
+      setF2lCases((prev) =>
+        prev.map((c) => {
+          if (c.id !== caseId) return c;
+          const nextStats = { ...c.drillStats };
+          if (cleanMs !== undefined) nextStats.targetExecMs = cleanMs;
+          else delete nextStats.targetExecMs;
+          return { ...c, drillStats: nextStats };
+        })
+      );
+      const scdbId = scdbIdFromF2lCaseId(caseId);
+      if (scdbId) {
+        setScdbOverrides((prev) => {
+          const existing = prev[scdbId] ?? {};
+          const nextStats = {
+            ...(existing.drillStats ?? {
+              attempts: 0,
+              bestMs: null,
+              avgMs: null,
+            }),
+          };
+          if (cleanMs !== undefined) nextStats.targetExecMs = cleanMs;
+          else delete nextStats.targetExecMs;
+          return {
+            ...prev,
+            [scdbId]: { ...existing, drillStats: nextStats },
           };
         });
       }
@@ -408,7 +486,15 @@ export function useCatalogSlice() {
         c.id === caseId
           ? {
               ...c,
-              drillStats: { attempts: 0, bestMs: null, avgMs: null },
+              drillStats: {
+                attempts: 0,
+                bestMs: null,
+                avgMs: null,
+                ...(typeof c.drillStats.targetExecMs === "number" &&
+                c.drillStats.targetExecMs > 0
+                  ? { targetExecMs: c.drillStats.targetExecMs }
+                  : {}),
+              },
             }
           : c
       )
@@ -558,7 +644,8 @@ export function useCatalogSlice() {
       timeMs: number,
       legacyCaseId?: string | null,
       quality: AttemptQuality = "clean",
-      currentResolvedStatus?: CaseStatus
+      currentResolvedStatus?: CaseStatus,
+      suggestedTargetExecMs?: number
     ) => {
       const nowIso = new Date().toISOString();
       setScdbOverrides((prev) => {
@@ -570,7 +657,8 @@ export function useCatalogSlice() {
           existing.drillStats,
           timeMs,
           quality,
-          nowIso
+          nowIso,
+          suggestedTargetExecMs
         );
         return {
           ...prev,
@@ -582,7 +670,12 @@ export function useCatalogSlice() {
         };
       });
       if (legacyCaseId) {
-        recordCaseAttempt(legacyCaseId, timeMs, quality);
+        recordCaseAttempt(
+          legacyCaseId,
+          timeMs,
+          quality,
+          suggestedTargetExecMs
+        );
       }
       const f2lId = findF2lCaseIdForScdbId(caseId);
       if (f2lId) {
@@ -594,7 +687,8 @@ export function useCatalogSlice() {
               c.drillStats,
               timeMs,
               quality,
-              nowIso
+              nowIso,
+              suggestedTargetExecMs
             );
             return { ...c, status: nextStatus, drillStats: nextStats };
           })
@@ -604,16 +698,71 @@ export function useCatalogSlice() {
     [recordCaseAttempt]
   );
 
+  const setScdbCaseTargetExecMs = useCallback(
+    (
+      caseId: string,
+      targetExecMs: number | undefined,
+      legacyCaseId?: string | null
+    ) => {
+      const cleanMs =
+        typeof targetExecMs === "number" && targetExecMs > 0
+          ? Math.round(targetExecMs)
+          : undefined;
+      setScdbOverrides((prev) => {
+        const existing = prev[caseId] ?? {};
+        const nextStats = {
+          ...(existing.drillStats ?? {
+            attempts: 0,
+            bestMs: null,
+            avgMs: null,
+          }),
+        };
+        if (cleanMs !== undefined) nextStats.targetExecMs = cleanMs;
+        else delete nextStats.targetExecMs;
+        return {
+          ...prev,
+          [caseId]: { ...existing, drillStats: nextStats },
+        };
+      });
+      if (legacyCaseId) {
+        setCaseTargetExecMs(legacyCaseId, cleanMs);
+      }
+      const f2lId = findF2lCaseIdForScdbId(caseId);
+      if (f2lId) {
+        setF2lCases((prev) =>
+          prev.map((c) => {
+            if (c.id !== f2lId) return c;
+            const nextStats = { ...c.drillStats };
+            if (cleanMs !== undefined) nextStats.targetExecMs = cleanMs;
+            else delete nextStats.targetExecMs;
+            return { ...c, drillStats: nextStats };
+          })
+        );
+      }
+    },
+    [setCaseTargetExecMs]
+  );
+
   const resetScdbCaseStats = useCallback(
     (caseId: string, legacyCaseId?: string | null) => {
       setScdbOverrides((prev) => {
         const existing = prev[caseId];
         if (!existing) return prev;
+        const keepTarget =
+          typeof existing.drillStats?.targetExecMs === "number" &&
+          existing.drillStats.targetExecMs > 0
+            ? { targetExecMs: existing.drillStats.targetExecMs }
+            : {};
         return {
           ...prev,
           [caseId]: {
             ...existing,
-            drillStats: { attempts: 0, bestMs: null, avgMs: null },
+            drillStats: {
+              attempts: 0,
+              bestMs: null,
+              avgMs: null,
+              ...keepTarget,
+            },
           },
         };
       });
@@ -712,11 +861,13 @@ export function useCatalogSlice() {
     addCustomVariant,
     deleteCustomVariant,
     recordCaseAttempt,
+    setCaseTargetExecMs,
     resetCaseStats,
     setActiveF2lSlot,
     updateF2lCase,
     setF2lCaseStatus,
     recordF2lCaseAttempt,
+    setF2lCaseTargetExecMs,
     setF2lSlotAlg,
     addF2lVariant,
     deleteF2lVariant,
@@ -726,6 +877,7 @@ export function useCatalogSlice() {
     addScdbCustomVariant,
     deleteScdbCustomVariant,
     recordScdbCaseAttempt,
+    setScdbCaseTargetExecMs,
     resetScdbCaseStats,
   };
 }

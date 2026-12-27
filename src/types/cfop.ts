@@ -41,6 +41,7 @@ export interface DrillStats {
   lastPracticedAt?: string;
   cleanStreak?: number;
   failStreak?: number;
+  targetExecMs?: number;
 }
 
 export interface CustomVariant {

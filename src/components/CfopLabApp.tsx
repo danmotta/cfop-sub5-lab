@@ -14,9 +14,18 @@ import {
 } from "lucide-react";
 import { useLabStore } from "@/hooks/useLabStore";
 import { useMetronome } from "@/hooks/useMetronome";
+import { inferTargetProfileFromAvgMs } from "@/data/trainingSpecData";
+import {
+  computeNextPracticeOutcome,
+  getSuggestedTargetExecMs,
+  STATUS_PROMOTION_LABELS,
+} from "@/lib/caseMastery";
+import { formatTimeMs } from "@/lib/cubeUtils";
 import { computeSessionStats } from "@/lib/timerUtils";
 import { APP_NAME, APP_VERSION } from "@/lib/version";
 import type {
+  AttemptQuality,
+  CaseStatus,
   CfopCase,
   CustomPuzzleId,
   DrillCategory,
@@ -24,6 +33,7 @@ import type {
   GrimoireDrillTarget,
   ScdbCase,
   ScrambleTypeId,
+  TargetProfileId,
   TimerSession,
 } from "@/types/cfop";
 import type { CsTimerParsedSession } from "@/lib/cstimerImport";
@@ -94,11 +104,13 @@ export function CfopLabApp() {
     addCustomVariant,
     deleteCustomVariant,
     recordCaseAttempt,
+    setCaseTargetExecMs,
     resetCaseStats,
     setActiveF2lSlot,
     updateF2lCase,
     setF2lCaseStatus,
     recordF2lCaseAttempt,
+    setF2lCaseTargetExecMs,
     setF2lSlotAlg,
     addF2lVariant,
     deleteF2lVariant,
@@ -107,6 +119,7 @@ export function CfopLabApp() {
     addScdbCustomVariant,
     deleteScdbCustomVariant,
     recordScdbCaseAttempt,
+    setScdbCaseTargetExecMs,
     resetScdbCaseStats,
     updateTrainingCurriculum,
     toggleCurriculumBlock,
@@ -215,6 +228,144 @@ export function CfopLabApp() {
     setToast({ type, text });
     setTimeout(() => setToast(null), 3200);
   }, []);
+
+  const effectiveProfileId: TargetProfileId | null = useMemo(() => {
+    if (trainingCurriculum.levelConfigured) {
+      return trainingCurriculum.targetProfile;
+    }
+    if (active3x3AvgMs) {
+      return inferTargetProfileFromAvgMs(active3x3AvgMs);
+    }
+    return trainingCurriculum.targetProfile ?? null;
+  }, [
+    trainingCurriculum.levelConfigured,
+    trainingCurriculum.targetProfile,
+    active3x3AvgMs,
+  ]);
+
+  const handleRecordCaseAttempt = useCallback(
+    (caseId: string, timeMs: number, quality: AttemptQuality = "clean") => {
+      const found = cases.find((c) => c.id === caseId);
+      const suggestedTarget = found
+        ? getSuggestedTargetExecMs(found.stage, effectiveProfileId)
+        : undefined;
+      if (found) {
+        const outcome = computeNextPracticeOutcome(
+          found.status,
+          found.drillStats,
+          timeMs,
+          quality,
+          undefined,
+          suggestedTarget
+        );
+        if (outcome.promoted) {
+          showToast(
+            "ok",
+            `${found.code} promovido para ${STATUS_PROMOTION_LABELS[outcome.nextStatus]}! (Ajuste manual no caso)`
+          );
+        } else if (outcome.blockedByTargetMs) {
+          const targetMs = found.drillStats.targetExecMs ?? suggestedTarget;
+          showToast(
+            "ok",
+            `${found.code}: 3 limpos! Falta baixar de ${formatTimeMs(targetMs ?? null)} para virar Dominado.`
+          );
+        }
+      }
+      recordCaseAttempt(caseId, timeMs, quality, suggestedTarget);
+    },
+    [cases, effectiveProfileId, recordCaseAttempt, showToast]
+  );
+
+  const handleRecordF2lAttempt = useCallback(
+    (caseId: string, timeMs: number, quality: AttemptQuality = "clean") => {
+      const found = f2lCases.find((c) => c.id === caseId);
+      const suggestedTarget = getSuggestedTargetExecMs("F2L", effectiveProfileId);
+      if (found) {
+        const outcome = computeNextPracticeOutcome(
+          found.status,
+          found.drillStats,
+          timeMs,
+          quality,
+          undefined,
+          suggestedTarget
+        );
+        if (outcome.promoted) {
+          showToast(
+            "ok",
+            `${found.code} promovido para ${STATUS_PROMOTION_LABELS[outcome.nextStatus]}! (Ajuste manual no caso)`
+          );
+        } else if (outcome.blockedByTargetMs) {
+          const targetMs = found.drillStats.targetExecMs ?? suggestedTarget;
+          showToast(
+            "ok",
+            `${found.code}: 3 limpos! Falta baixar de ${formatTimeMs(targetMs ?? null)} para virar Dominado.`
+          );
+        }
+      }
+      recordF2lCaseAttempt(caseId, timeMs, quality, suggestedTarget);
+    },
+    [f2lCases, effectiveProfileId, recordF2lCaseAttempt, showToast]
+  );
+
+  const handleRecordScdbAttempt = useCallback(
+    (
+      caseId: string,
+      timeMs: number,
+      legacyCaseId?: string | null,
+      quality: AttemptQuality = "clean",
+      currentResolvedStatus?: CaseStatus
+    ) => {
+      const existing = scdbOverrides[caseId];
+      const legacy = legacyCaseId ? legacyCasesById.get(legacyCaseId) : undefined;
+      const stageGuess =
+        legacy?.stage ??
+        (caseId.toLowerCase().includes("pll")
+          ? "PLL"
+          : caseId.toLowerCase().includes("f2l")
+            ? "F2L"
+            : caseId.toLowerCase().includes("oll")
+              ? "OLL"
+              : "DEFAULT");
+      const suggestedTarget = getSuggestedTargetExecMs(
+        stageGuess,
+        effectiveProfileId
+      );
+      const baseStatus =
+        existing?.status ?? currentResolvedStatus ?? legacy?.status ?? "nao_iniciado";
+      const outcome = computeNextPracticeOutcome(
+        baseStatus,
+        existing?.drillStats ?? legacy?.drillStats,
+        timeMs,
+        quality,
+        undefined,
+        suggestedTarget
+      );
+      if (outcome.promoted) {
+        showToast(
+          "ok",
+          `${legacy?.code ?? caseId} promovido para ${STATUS_PROMOTION_LABELS[outcome.nextStatus]}! (Ajuste manual no caso)`
+        );
+      } else if (outcome.blockedByTargetMs) {
+        const targetMs =
+          existing?.drillStats?.targetExecMs ??
+          legacy?.drillStats.targetExecMs ??
+          suggestedTarget;
+        showToast(
+          "ok",
+          `${legacy?.code ?? caseId}: 3 limpos! Falta baixar de ${formatTimeMs(targetMs ?? null)} para virar Dominado.`
+        );
+      }
+      recordScdbCaseAttempt(
+        caseId,
+        timeMs,
+        legacyCaseId,
+        quality,
+        currentResolvedStatus,
+        suggestedTarget
+      );
+    },
+    [scdbOverrides, legacyCasesById, effectiveProfileId, recordScdbCaseAttempt, showToast]
+  );
 
   const handleCreateTimerSession = useCallback(
     (name: string, scrambleType: ScrambleTypeId) => {
@@ -550,9 +701,9 @@ export function CfopLabApp() {
                   updateScdbCaseOverride(caseId, { status }, legacyId)
                 }
                 onSetF2lCaseStatus={setF2lCaseStatus}
-                onRecordCaseAttempt={recordCaseAttempt}
-                onRecordF2lAttempt={recordF2lCaseAttempt}
-                onRecordScdbAttempt={recordScdbCaseAttempt}
+                onRecordCaseAttempt={handleRecordCaseAttempt}
+                onRecordF2lAttempt={handleRecordF2lAttempt}
+                onRecordScdbAttempt={handleRecordScdbAttempt}
                 onSaveSession={(sess) => {
                   saveSession(sess);
                   showToast("ok", "Treino salvo! +XP adicionado ao seu progresso.");
@@ -613,6 +764,8 @@ export function CfopLabApp() {
           onClose={() => setDrawerCaseId(null)}
           onUpdate={updateCase}
           onResetStats={resetCaseStats}
+          suggestedProfileId={effectiveProfileId}
+          onSetTargetExecMs={setCaseTargetExecMs}
           onAddCustomVariant={(caseId, label, alg, activate) => {
             addCustomVariant(caseId, label, alg, activate);
             showToast("ok", `Variante "${label}" salva e ativada.`);
@@ -638,6 +791,8 @@ export function CfopLabApp() {
           onClose={() => setF2lDrawerCaseId(null)}
           onUpdate={updateF2lCase}
           onSetSlotAlg={setF2lSlotAlg}
+          suggestedProfileId={effectiveProfileId}
+          onSetTargetExecMs={setF2lCaseTargetExecMs}
           onAddVariant={(caseId, label, alg, slotScope, activate) => {
             addF2lVariant(caseId, label, alg, slotScope, activate);
             showToast("ok", `Variante "${label}" salva.`);
@@ -658,6 +813,8 @@ export function CfopLabApp() {
           legacyCasesById={legacyCasesById}
           onClose={() => setDrawerScdbCase(null)}
           onUpdateOverride={updateScdbCaseOverride}
+          suggestedProfileId={effectiveProfileId}
+          onSetTargetExecMs={setScdbCaseTargetExecMs}
           onAddVariant={(caseId, label, alg, activate, legacyId) => {
             addScdbCustomVariant(caseId, label, alg, activate, legacyId);
             showToast("ok", `Variante "${label}" salva.`);

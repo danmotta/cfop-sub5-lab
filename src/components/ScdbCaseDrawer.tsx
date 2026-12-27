@@ -12,6 +12,7 @@ import {
   UserCheck,
   X,
 } from "lucide-react";
+import { getSuggestedTargetExecMs } from "@/lib/caseMastery";
 import { countMoves, formatTimeMs } from "@/lib/cubeUtils";
 import {
   invertPuzzleAlgorithm,
@@ -28,6 +29,7 @@ import type {
   CustomPuzzleId,
   ScdbCase,
   ScdbCaseOverride,
+  TargetProfileId,
 } from "@/types/cfop";
 import { MultiPuzzleDiagram } from "./MultiPuzzleDiagram";
 import { StatusPills } from "./StatusPill";
@@ -55,6 +57,12 @@ interface ScdbCaseDrawerProps {
     legacyCaseId?: string | null
   ) => void;
   onResetStats: (caseId: string, legacyCaseId?: string | null) => void;
+  suggestedProfileId?: TargetProfileId | null;
+  onSetTargetExecMs?: (
+    caseId: string,
+    targetExecMs: number | undefined,
+    legacyCaseId?: string | null
+  ) => void;
 }
 
 type LeftTab = "community" | "personal" | "notes";
@@ -68,6 +76,8 @@ export function ScdbCaseDrawer({
   onAddVariant,
   onDeleteVariant,
   onResetStats,
+  suggestedProfileId,
+  onSetTargetExecMs,
 }: ScdbCaseDrawerProps) {
   const titleId = useId();
 
@@ -89,6 +99,22 @@ export function ScdbCaseDrawer({
   const [variantLabel, setVariantLabel] = useState("");
   const [variantAlg, setVariantAlg] = useState("");
   const [variantError, setVariantError] = useState<string | null>(null);
+
+  const stageForTarget =
+    resolved?.legacyCase?.stage ??
+    (scdbCase?.setId ?? "DEFAULT");
+  const suggestedTargetMs = getSuggestedTargetExecMs(
+    stageForTarget,
+    suggestedProfileId
+  );
+  const hasCustomTarget =
+    typeof resolved?.drillStats.targetExecMs === "number" &&
+    resolved.drillStats.targetExecMs > 0;
+  const effectiveTargetMs =
+    resolved?.drillStats.targetExecMs ?? suggestedTargetMs;
+  const [targetSecInput, setTargetSecInput] = useState(() =>
+    (effectiveTargetMs / 1000).toFixed(1)
+  );
 
   useEffect(() => {
     if (!scdbCase) return;
@@ -557,6 +583,52 @@ export function ScdbCaseDrawer({
                   </div>
                 </div>
               </div>
+              {onSetTargetExecMs && (
+                <div className="mt-2.5 flex flex-wrap items-end gap-2 border-t border-zinc-800/80 pt-2.5">
+                  <label className="min-w-[140px] flex-1 text-[10px] font-medium text-zinc-400">
+                    {hasCustomTarget
+                      ? "Meta personalizada p/ Dominado (s)"
+                      : `Meta sugerida (${(suggestedProfileId ?? "sub15").toUpperCase().replace("SUB", "Sub-")})`}
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0.3"
+                      max="30"
+                      value={targetSecInput}
+                      onChange={(e) => setTargetSecInput(e.target.value)}
+                      className="mt-1 min-h-11 lg:min-h-8 w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 font-mono text-base lg:text-xs tabular-nums text-zinc-100 focus:border-amber-400 focus:outline-none"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const val = Number(targetSecInput.replace(",", "."));
+                      if (Number.isFinite(val) && val >= 0.3 && val <= 30) {
+                        onSetTargetExecMs(
+                          scdbCase.id,
+                          Math.round(val * 1000),
+                          legacyId
+                        );
+                      }
+                    }}
+                    className="inline-flex min-h-11 lg:min-h-8 cursor-pointer items-center rounded-lg border border-amber-400/50 bg-amber-400/15 px-3 text-xs font-bold text-amber-200 hover:bg-amber-400/25"
+                  >
+                    Salvar
+                  </button>
+                  {hasCustomTarget && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSetTargetExecMs(scdbCase.id, undefined, legacyId);
+                        setTargetSecInput((suggestedTargetMs / 1000).toFixed(1));
+                      }}
+                      className="inline-flex min-h-11 lg:min-h-8 cursor-pointer items-center rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 text-[11px] font-semibold text-zinc-300 hover:text-white"
+                    >
+                      Usar sugerida
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>

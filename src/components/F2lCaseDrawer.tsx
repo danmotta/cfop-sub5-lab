@@ -13,13 +13,19 @@ import {
   UserCheck,
   X,
 } from "lucide-react";
-import { countMoves, validateCubeNotation } from "@/lib/cubeUtils";
+import { getSuggestedTargetExecMs } from "@/lib/caseMastery";
+import { countMoves, formatTimeMs, validateCubeNotation } from "@/lib/cubeUtils";
 import {
   adaptAlgToSlot,
   getActiveAlgForSlot,
   getF2lSetupScramble,
 } from "@/lib/f2lUtils";
-import type { CaseStatus, F2lCase, F2lSlot } from "@/types/cfop";
+import type {
+  CaseStatus,
+  F2lCase,
+  F2lSlot,
+  TargetProfileId,
+} from "@/types/cfop";
 import { F2lIsometricDiagram } from "./F2lIsometricDiagram";
 import { SLOT_OPTIONS } from "./F2lTab";
 import { StatusPills } from "./StatusPill";
@@ -34,6 +40,8 @@ interface F2lCaseDrawerProps {
     patch: Partial<Pick<F2lCase, "intuitiveNote" | "notes" | "status">>
   ) => void;
   onSetSlotAlg: (caseId: string, slot: F2lSlot, alg: string | null) => void;
+  suggestedProfileId?: TargetProfileId | null;
+  onSetTargetExecMs?: (caseId: string, targetExecMs: number | undefined) => void;
   onAddVariant: (
     caseId: string,
     label: string,
@@ -51,6 +59,8 @@ export function F2lCaseDrawer({
   onClose,
   onUpdate,
   onSetSlotAlg,
+  suggestedProfileId,
+  onSetTargetExecMs,
   onAddVariant,
   onDeleteVariant,
 }: F2lCaseDrawerProps) {
@@ -72,6 +82,15 @@ export function F2lCaseDrawer({
     activeSlot === "FR" ? "AUTO" : activeSlot
   );
   const [varError, setVarError] = useState<string | null>(null);
+
+  const suggestedTargetMs = getSuggestedTargetExecMs("F2L", suggestedProfileId);
+  const hasCustomTarget =
+    typeof f2lCase?.drillStats.targetExecMs === "number" &&
+    f2lCase.drillStats.targetExecMs > 0;
+  const effectiveTargetMs = f2lCase?.drillStats.targetExecMs ?? suggestedTargetMs;
+  const [targetSecInput, setTargetSecInput] = useState(() =>
+    (effectiveTargetMs / 1000).toFixed(1)
+  );
 
   useEffect(() => {
     if (!f2lCase) return;
@@ -538,6 +557,75 @@ export function F2lCaseDrawer({
               placeholder="Grip inicial, push de F', regrips a evitar, inserção back-slot..."
               className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-200 placeholder-zinc-600 focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-400/20"
             />
+          </section>
+
+          {/* Drill Stats & Suggested Target */}
+          <section className="rounded-xl border border-zinc-800/90 bg-zinc-900/40 p-3">
+            <span className="mb-2 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+              Estatísticas de Treino
+            </span>
+            <div className="grid grid-cols-3 gap-2 tabular-nums">
+              <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-2 text-center">
+                <div className="text-[10px] text-zinc-500">Tentativas</div>
+                <div className="font-mono text-sm font-bold text-zinc-100">
+                  {f2lCase.drillStats.attempts}
+                </div>
+              </div>
+              <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-2 text-center">
+                <div className="text-[10px] text-zinc-500">Melhor</div>
+                <div className="font-mono text-sm font-bold text-emerald-400">
+                  {formatTimeMs(f2lCase.drillStats.bestMs)}
+                </div>
+              </div>
+              <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-2 text-center">
+                <div className="text-[10px] text-zinc-500">Média</div>
+                <div className="font-mono text-sm font-bold text-amber-300">
+                  {formatTimeMs(f2lCase.drillStats.avgMs)}
+                </div>
+              </div>
+            </div>
+            {onSetTargetExecMs && (
+              <div className="mt-2.5 flex flex-wrap items-end gap-2 border-t border-zinc-800/80 pt-2.5">
+                <label className="min-w-[140px] flex-1 text-[10px] font-medium text-zinc-400">
+                  {hasCustomTarget
+                    ? "Meta personalizada p/ Dominado (s)"
+                    : `Meta sugerida (${(suggestedProfileId ?? "sub15").toUpperCase().replace("SUB", "Sub-")})`}
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0.3"
+                    max="30"
+                    value={targetSecInput}
+                    onChange={(e) => setTargetSecInput(e.target.value)}
+                    className="mt-1 min-h-11 lg:min-h-8 w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 font-mono text-base lg:text-xs tabular-nums text-zinc-100 focus:border-amber-400 focus:outline-none"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const val = Number(targetSecInput.replace(",", "."));
+                    if (Number.isFinite(val) && val >= 0.3 && val <= 30) {
+                      onSetTargetExecMs(f2lCase.id, Math.round(val * 1000));
+                    }
+                  }}
+                  className="inline-flex min-h-11 lg:min-h-8 cursor-pointer items-center rounded-lg border border-amber-400/50 bg-amber-400/15 px-3 text-xs font-bold text-amber-200 hover:bg-amber-400/25"
+                >
+                  Salvar
+                </button>
+                {hasCustomTarget && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSetTargetExecMs(f2lCase.id, undefined);
+                      setTargetSecInput((suggestedTargetMs / 1000).toFixed(1));
+                    }}
+                    className="inline-flex min-h-11 lg:min-h-8 cursor-pointer items-center rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 text-[11px] font-semibold text-zinc-300 hover:text-white"
+                  >
+                    Usar sugerida
+                  </button>
+                )}
+              </div>
+            )}
           </section>
         </div>
       </aside>
