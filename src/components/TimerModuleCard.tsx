@@ -79,9 +79,9 @@ export function TimerModuleCard({
                   onClick={() => onMoveMobile(id, -1)}
                   title="Mover módulo para cima"
                   aria-label={`Mover ${title} para cima`}
-                  className="cursor-pointer rounded border border-zinc-800 bg-zinc-900 p-1 text-zinc-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+                  className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 p-1 text-zinc-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
                 >
-                  <ArrowUp className="h-3 w-3" />
+                  <ArrowUp className="h-4 w-4" />
                 </button>
                 <button
                   type="button"
@@ -89,9 +89,9 @@ export function TimerModuleCard({
                   onClick={() => onMoveMobile(id, 1)}
                   title="Mover módulo para baixo"
                   aria-label={`Mover ${title} para baixo`}
-                  className="cursor-pointer rounded border border-zinc-800 bg-zinc-900 p-1 text-zinc-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+                  className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 p-1 text-zinc-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
                 >
-                  <ArrowDown className="h-3 w-3" />
+                  <ArrowDown className="h-4 w-4" />
                 </button>
               </>
             )}
@@ -100,9 +100,9 @@ export function TimerModuleCard({
               onClick={() => onHide(id)}
               title={`Ocultar ${title}`}
               aria-label={`Ocultar ${title}`}
-              className="cursor-pointer rounded border border-zinc-800 bg-zinc-900 p-1 text-zinc-500 hover:border-zinc-700 hover:text-zinc-200"
+              className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 p-1 text-zinc-500 hover:border-zinc-700 hover:text-zinc-200"
             >
-              <X className="h-3 w-3" />
+              <X className="h-4 w-4" />
             </button>
           </div>
         </div>

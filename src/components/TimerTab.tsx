@@ -1293,7 +1293,7 @@ export const TimerTab = React.memo(function TimerTab({
               }}
               aria-label="Selecionar sessão do timer"
               title="Abrir seletor para filtrar e reordenar sessões"
-              className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-left text-xs font-semibold text-zinc-100 transition hover:border-amber-400/60 focus:border-amber-400 focus:outline-none"
+              className="flex min-h-11 lg:min-h-0 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-left text-xs font-semibold text-zinc-100 transition hover:border-amber-400/60 focus:border-amber-400 focus:outline-none"
             >
               <span className="truncate">
                 {activeSession.name} ({activeSession.solves.length}) ·{" "}
@@ -1310,7 +1310,7 @@ export const TimerTab = React.memo(function TimerTab({
                 setSessionAction(sessionAction === "new" ? "none" : "new");
               }}
               title="Nova sessão"
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2 py-1.5 text-[11px] font-semibold text-zinc-300 hover:border-zinc-700 hover:text-white"
+              className="inline-flex min-h-11 lg:min-h-0 cursor-pointer items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-3 lg:px-2 py-1.5 text-xs lg:text-[11px] font-semibold text-zinc-300 hover:border-zinc-700 hover:text-white"
             >
               <Plus className="h-3 w-3 text-amber-400" />
               Nova
@@ -1324,9 +1324,10 @@ export const TimerTab = React.memo(function TimerTab({
                 setSessionAction(sessionAction === "edit" ? "none" : "edit");
               }}
               title="Editar sessão"
-              className="cursor-pointer rounded-lg border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-300 hover:border-zinc-700 hover:text-white"
+              aria-label="Editar sessão"
+              className="inline-flex min-h-11 min-w-11 lg:min-h-0 lg:min-w-0 cursor-pointer items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-300 hover:border-zinc-700 hover:text-white"
             >
-              <Edit3 className="h-3 w-3" />
+              <Edit3 className="h-3.5 w-3.5 lg:h-3 lg:w-3" />
             </button>
 
             {activeSession.solves.length > 0 && (
@@ -1338,7 +1339,7 @@ export const TimerTab = React.memo(function TimerTab({
                   )
                 }
                 title="Limpar tempos da sessão"
-                className="cursor-pointer rounded-lg border border-zinc-800 bg-zinc-900 px-2 py-1.5 text-[11px] font-medium text-zinc-400 hover:border-amber-400/50 hover:text-amber-300"
+                className="inline-flex min-h-11 lg:min-h-0 cursor-pointer items-center rounded-lg border border-zinc-800 bg-zinc-900 px-3 lg:px-2 py-1.5 text-xs lg:text-[11px] font-medium text-zinc-400 hover:border-amber-400/50 hover:text-amber-300"
               >
                 Limpar
               </button>
@@ -1355,9 +1356,10 @@ export const TimerTab = React.memo(function TimerTab({
                   )
                 }
                 title="Excluir sessão"
-                className="cursor-pointer rounded-lg border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-400 hover:border-rose-500/40 hover:text-rose-400"
+                aria-label="Excluir sessão"
+                className="inline-flex min-h-11 min-w-11 lg:min-h-0 lg:min-w-0 cursor-pointer items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-400 hover:border-rose-500/40 hover:text-rose-400"
               >
-                <Trash2 className="h-3 w-3" />
+                <Trash2 className="h-3.5 w-3.5 lg:h-3 lg:w-3" />
               </button>
             )}
           </div>
@@ -1365,7 +1367,7 @@ export const TimerTab = React.memo(function TimerTab({
           <button
             type="button"
             onClick={() => setCsImportOpen(true)}
-            className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-sky-400/35 bg-sky-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-sky-200 transition hover:bg-sky-500/20"
+            className="flex min-h-11 lg:min-h-0 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-sky-400/35 bg-sky-500/10 px-2.5 py-1.5 text-xs lg:text-[11px] font-semibold text-sky-200 transition hover:bg-sky-500/20"
           >
             <FileUp className="h-3.5 w-3.5" />
             Importar csTimer (.txt)
@@ -1505,7 +1507,7 @@ export const TimerTab = React.memo(function TimerTab({
               <button
                 type="button"
                 onClick={() => setShowAvgConfig((v) => !v)}
-                className={`inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold transition ${
+                className={`inline-flex min-h-11 lg:min-h-0 cursor-pointer items-center gap-1 rounded px-2 lg:px-1.5 py-1 lg:py-0.5 text-xs lg:text-[10px] font-semibold transition ${
                   showAvgConfig
                     ? "bg-amber-400/20 text-amber-200"
                     : "text-zinc-400 hover:text-amber-300"
@@ -1649,7 +1651,7 @@ export const TimerTab = React.memo(function TimerTab({
               <button
                 type="button"
                 onClick={() => setShowAllAverages((v) => !v)}
-                className="cursor-pointer font-medium text-zinc-400 hover:text-amber-300"
+                className="inline-flex min-h-11 lg:min-h-0 cursor-pointer items-center font-medium text-zinc-400 hover:text-amber-300"
               >
                 {showAllAverages ? "Menos" : "+ Ao50/100/1000"}
               </button>
@@ -1680,7 +1682,7 @@ export const TimerTab = React.memo(function TimerTab({
                 setSortDir(d);
               }}
               aria-label="Ordenação da lista de tempos"
-              className="min-w-0 flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-2 py-1 text-[10.5px] font-medium text-zinc-200 focus:border-amber-400 focus:outline-none"
+              className="min-h-11 lg:min-h-0 min-w-0 flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 lg:px-2 py-1.5 lg:py-1 text-base lg:text-[10.5px] font-medium text-zinc-200 focus:border-amber-400 focus:outline-none"
             >
               <option value="index-desc">Mais recentes (↓)</option>
               <option value="index-asc">Mais antigos (↑)</option>
@@ -1801,7 +1803,7 @@ export const TimerTab = React.memo(function TimerTab({
                 value={diagramZoom}
                 onChange={(e) => setDiagramZoom(Number(e.target.value))}
                 aria-label="Zoom do diagrama 2D"
-                className="h-1 w-20 cursor-pointer accent-amber-400"
+                className="h-11 lg:h-1 w-24 lg:w-20 cursor-pointer accent-amber-400"
               />
               <span className="font-mono tabular-nums text-zinc-200">
                 {diagramZoom}%
@@ -1854,9 +1856,9 @@ export const TimerTab = React.memo(function TimerTab({
             disabled={scrambleIdx === 0}
             onClick={goPrevScramble}
             title="Embaralhamento anterior"
-            className="inline-flex cursor-pointer items-center gap-0.5 rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 text-[10px] font-medium text-zinc-300 hover:border-zinc-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
+            className="inline-flex min-h-11 lg:min-h-0 cursor-pointer items-center gap-0.5 rounded-lg lg:rounded border border-zinc-800 bg-zinc-900 px-2.5 lg:px-1.5 py-1 lg:py-0.5 text-xs lg:text-[10px] font-medium text-zinc-300 hover:border-zinc-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
           >
-            <ChevronLeft className="h-3 w-3" />
+            <ChevronLeft className="h-3.5 w-3.5 lg:h-3 lg:w-3" />
             Anterior
           </button>
           <button
@@ -1864,22 +1866,23 @@ export const TimerTab = React.memo(function TimerTab({
             disabled={isGeneratingScramble}
             onClick={goNextScramble}
             title="Próximo embaralhamento"
-            className="inline-flex cursor-pointer items-center gap-0.5 rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 text-[10px] font-medium text-zinc-300 hover:border-amber-400/50 hover:text-amber-200 disabled:cursor-not-allowed disabled:opacity-35"
+            className="inline-flex min-h-11 lg:min-h-0 cursor-pointer items-center gap-0.5 rounded-lg lg:rounded border border-zinc-800 bg-zinc-900 px-2.5 lg:px-1.5 py-1 lg:py-0.5 text-xs lg:text-[10px] font-medium text-zinc-300 hover:border-amber-400/50 hover:text-amber-200 disabled:cursor-not-allowed disabled:opacity-35"
           >
             Próximo
-            <ChevronRight className="h-3 w-3" />
+            <ChevronRight className="h-3.5 w-3.5 lg:h-3 lg:w-3" />
           </button>
           <button
             type="button"
             disabled={!generated.text}
             onClick={() => handleCopy(generated.text, "main")}
             title="Copiar embaralhamento"
-            className="inline-flex cursor-pointer items-center gap-1 rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 text-[10px] font-medium text-zinc-300 hover:border-zinc-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
+            aria-label="Copiar embaralhamento"
+            className="inline-flex min-h-11 min-w-11 lg:min-h-0 lg:min-w-0 cursor-pointer items-center justify-center gap-1 rounded-lg lg:rounded border border-zinc-800 bg-zinc-900 px-2 lg:px-1.5 py-1 lg:py-0.5 text-xs lg:text-[10px] font-medium text-zinc-300 hover:border-zinc-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
           >
             {copiedScramble ? (
-              <Check className="h-3 w-3 text-emerald-400" />
+              <Check className="h-3.5 w-3.5 lg:h-3 lg:w-3 text-emerald-400" />
             ) : (
-              <Copy className="h-3 w-3" />
+              <Copy className="h-3.5 w-3.5 lg:h-3 lg:w-3" />
             )}
           </button>
         </div>
