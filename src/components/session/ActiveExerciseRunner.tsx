@@ -33,8 +33,10 @@ import type {
   CaseStatus,
   CfopCase,
   DrillCategory,
+  F2lSlot,
 } from "@/types/cfop";
 import { CaseDiagram } from "../CaseDiagram";
+import { F2lIsometricDiagram } from "../F2lIsometricDiagram";
 import { MultiPuzzleDiagram } from "../MultiPuzzleDiagram";
 import { ScrambleNetDiagram } from "../ScrambleNetDiagram";
 import { StatusPills } from "../StatusPill";
@@ -71,6 +73,9 @@ interface ActiveExerciseRunnerProps {
   selectedRotations: number;
   onSelectRotations: (val: number) => void;
   onSetCaseStatus: (caseId: string, status: CaseStatus) => void;
+  activeF2lSlot?: F2lSlot;
+  activeCaseStatus?: CaseStatus | null;
+  onSetActiveCaseStatus?: (status: CaseStatus) => void;
   onSkipDrill: () => void;
   onBackToMenu?: () => void;
   onFinishToSummary: () => void;
@@ -113,6 +118,9 @@ export const ActiveExerciseRunner = React.memo(function ActiveExerciseRunner({
   selectedRotations,
   onSelectRotations,
   onSetCaseStatus,
+  activeF2lSlot = "FR",
+  activeCaseStatus,
+  onSetActiveCaseStatus,
   onSkipDrill,
   onBackToMenu,
   onFinishToSummary,
@@ -238,6 +246,17 @@ export const ActiveExerciseRunner = React.memo(function ActiveExerciseRunner({
               </div>
             ) : liveCase ? (
               <CaseDiagram cfopCase={liveCase} size={96} />
+            ) : currentDrill.scdbCaseRef &&
+              /^f2l-\d{2}$/.test(currentDrill.scdbCaseRef.id) ? (
+              <F2lIsometricDiagram
+                alg={
+                  currentDrill.targetAlg ||
+                  currentDrill.scdbCaseRef.standardAlg
+                }
+                slot={activeF2lSlot}
+                code={currentDrill.scdbCaseRef.code}
+                size={96}
+              />
             ) : currentDrill.scdbCaseRef ? (
               <MultiPuzzleDiagram
                 visual={currentDrill.scdbCaseRef.visual}
@@ -498,12 +517,20 @@ export const ActiveExerciseRunner = React.memo(function ActiveExerciseRunner({
                   {currentDrill.targetAlg}
                 </p>
               </div>
-              {liveCase && (
+              {activeCaseStatus && onSetActiveCaseStatus ? (
                 <StatusPills
-                  value={liveCase.status}
-                  onChange={(st) => onSetCaseStatus(liveCase.id, st)}
+                  value={activeCaseStatus}
+                  onChange={onSetActiveCaseStatus}
                   compact
                 />
+              ) : (
+                liveCase && (
+                  <StatusPills
+                    value={liveCase.status}
+                    onChange={(st) => onSetCaseStatus(liveCase.id, st)}
+                    compact
+                  />
+                )
               )}
             </div>
           )}

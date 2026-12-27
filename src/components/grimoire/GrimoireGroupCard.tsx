@@ -9,6 +9,7 @@ import { MultiPuzzleDiagram } from "../MultiPuzzleDiagram";
 interface GrimoireGroupCardProps {
   group: GrimoireGroup;
   getStatus: (scdbCase: ScdbCase) => CaseStatus;
+  getReviewNeeded?: (scdbCase: ScdbCase) => boolean;
   onOpenGroup: (group: GrimoireGroup) => void;
   onToggleGroupLearned: (group: GrimoireGroup) => void;
   scdbOverrides?: Record<string, ScdbCaseOverride>;
@@ -17,17 +18,20 @@ interface GrimoireGroupCardProps {
 export const GrimoireGroupCard = React.memo(function GrimoireGroupCard({
   group,
   getStatus,
+  getReviewNeeded,
   onOpenGroup,
   onToggleGroupLearned,
 }: GrimoireGroupCardProps) {
   const totalInGroup = group.cases.length;
   let learnedCount = 0;
   let activeCount = 0; // learning or reviewing
+  let reviewDueCount = 0;
 
   for (const c of group.cases) {
     const st = getStatus(c);
     if (st === "dominado") learnedCount += 1;
     else if (st === "aprendendo" || st === "revisando") activeCount += 1;
+    if (getReviewNeeded?.(c)) reviewDueCount += 1;
   }
 
   const isComplete = totalInGroup > 0 && learnedCount === totalInGroup;
@@ -47,7 +51,7 @@ export const GrimoireGroupCard = React.memo(function GrimoireGroupCard({
       }`}
     >
       {/* Top Row: Circular Check + Category Pill + Count */}
-      <div className="flex items-center justify-between gap-2 px-3.5 pt-3">
+      <div className="flex items-center justify-between gap-2 px-2 pt-1.5 lg:px-3.5 lg:pt-3">
         <button
           type="button"
           onClick={(e) => {
@@ -64,18 +68,27 @@ export const GrimoireGroupCard = React.memo(function GrimoireGroupCard({
               ? `Desmarcar grupo ${group.title}`
               : `Marcar grupo ${group.title} como dominado`
           }
-          className={`flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 transition ${
-            isComplete
-              ? "border-emerald-500 bg-emerald-500 text-zinc-950"
-              : activeCount > 0
-                ? "border-amber-400 bg-amber-400/15 text-amber-300"
-                : "border-zinc-600 bg-zinc-950 text-transparent hover:border-zinc-400"
-          }`}
+          className="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-full lg:min-h-7 lg:min-w-7"
         >
-          <Check className="h-3.5 w-3.5 stroke-[3]" />
+          <span
+            className={`flex h-6 w-6 items-center justify-center rounded-full border-2 transition ${
+              isComplete
+                ? "border-emerald-500 bg-emerald-500 text-zinc-950"
+                : activeCount > 0
+                  ? "border-amber-400 bg-amber-400/15 text-amber-300"
+                  : "border-zinc-600 bg-zinc-950 text-transparent hover:border-zinc-400"
+            }`}
+          >
+            <Check className="h-3.5 w-3.5 stroke-[3]" />
+          </span>
         </button>
 
-        <div className="flex min-w-0 items-center gap-1.5">
+        <div className="flex min-w-0 items-center gap-1.5 pr-1.5 lg:pr-0">
+          {reviewDueCount > 0 && (
+            <span className="shrink-0 rounded-md border border-amber-400/40 bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-amber-200 whitespace-nowrap">
+              Revisar ({reviewDueCount})
+            </span>
+          )}
           <span className="truncate rounded-md border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-[10px] font-semibold text-zinc-300">
             {group.category}
           </span>

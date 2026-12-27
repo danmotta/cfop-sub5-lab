@@ -3,7 +3,13 @@
 import { useCallback, useState } from "react";
 import { INITIAL_CFOP_CASES } from "@/data/cfopData";
 import { INITIAL_F2L_CASES } from "@/data/f2lData";
+import { computeNextPracticeOutcome } from "@/lib/caseMastery";
+import {
+  findF2lCaseIdForScdbId,
+  scdbIdFromF2lCaseId,
+} from "@/lib/speedcubedbCatalog";
 import type {
+  AttemptQuality,
   CaseStatus,
   CfopCase,
   CustomVariant,
@@ -54,7 +60,17 @@ export function useCatalogSlice() {
 
   const setCaseStatus = useCallback((caseId: string, status: CaseStatus) => {
     setCases((prev) =>
-      prev.map((c) => (c.id === caseId ? { ...c, status } : c))
+      prev.map((c) => {
+        if (c.id !== caseId) return c;
+        return {
+          ...c,
+          status,
+          drillStats:
+            c.drillStats.failStreak && c.drillStats.failStreak > 0
+              ? { ...c.drillStats, failStreak: 0 }
+              : c.drillStats,
+        };
+      })
     );
   }, []);
 
@@ -144,29 +160,27 @@ export function useCatalogSlice() {
     []
   );
 
-  const recordCaseAttempt = useCallback((caseId: string, timeMs: number) => {
-    setCases((prev) =>
-      prev.map((c) => {
-        if (c.id !== caseId) return c;
-        const prevAttempts = c.drillStats.attempts;
-        const nextAttempts = prevAttempts + 1;
-        const nextBest =
-          c.drillStats.bestMs === null
-            ? timeMs
-            : Math.min(c.drillStats.bestMs, timeMs);
-        const prevTotal = (c.drillStats.avgMs ?? 0) * prevAttempts;
-        const nextAvg = Math.round((prevTotal + timeMs) / nextAttempts);
-        return {
-          ...c,
-          drillStats: {
-            attempts: nextAttempts,
-            bestMs: nextBest,
-            avgMs: nextAvg,
-          },
-        };
-      })
-    );
-  }, []);
+  const recordCaseAttempt = useCallback(
+    (caseId: string, timeMs: number, quality: AttemptQuality = "clean") => {
+      setCases((prev) =>
+        prev.map((c) => {
+          if (c.id !== caseId) return c;
+          const { nextStatus, nextStats } = computeNextPracticeOutcome(
+            c.status,
+            c.drillStats,
+            timeMs,
+            quality
+          );
+          return {
+            ...c,
+            status: nextStatus,
+            drillStats: nextStats,
+          };
+        })
+      );
+    },
+    []
+  );
 
   const resetCaseStats = useCallback((caseId: string) => {
     setCases((prev) =>
@@ -205,9 +219,83 @@ export function useCatalogSlice() {
 
   const setF2lCaseStatus = useCallback((caseId: string, status: CaseStatus) => {
     setF2lCases((prev) =>
-      prev.map((c) => (c.id === caseId ? { ...c, status } : c))
+      prev.map((c) => {
+        if (c.id !== caseId) return c;
+        return {
+          ...c,
+          status,
+          drillStats:
+            c.drillStats.failStreak && c.drillStats.failStreak > 0
+              ? { ...c.drillStats, failStreak: 0 }
+              : c.drillStats,
+        };
+      })
     );
+    const scdbId = scdbIdFromF2lCaseId(caseId);
+    if (scdbId) {
+      setScdbOverrides((prev) => {
+        const existing = prev[scdbId];
+        if (!existing) return prev;
+        return {
+          ...prev,
+          [scdbId]: {
+            ...existing,
+            status,
+            drillStats:
+              existing.drillStats?.failStreak && existing.drillStats.failStreak > 0
+                ? { ...existing.drillStats, failStreak: 0 }
+                : existing.drillStats,
+          },
+        };
+      });
+    }
   }, []);
+
+  const recordF2lCaseAttempt = useCallback(
+    (caseId: string, timeMs: number, quality: AttemptQuality = "clean") => {
+      const nowIso = new Date().toISOString();
+      setF2lCases((prev) =>
+        prev.map((c) => {
+          if (c.id !== caseId) return c;
+          const { nextStatus, nextStats } = computeNextPracticeOutcome(
+            c.status,
+            c.drillStats,
+            timeMs,
+            quality,
+            nowIso
+          );
+          return {
+            ...c,
+            status: nextStatus,
+            drillStats: nextStats,
+          };
+        })
+      );
+      const scdbId = scdbIdFromF2lCaseId(caseId);
+      if (scdbId) {
+        setScdbOverrides((prev) => {
+          const existing = prev[scdbId];
+          if (!existing) return prev;
+          const { nextStatus, nextStats } = computeNextPracticeOutcome(
+            existing.status ?? "nao_iniciado",
+            existing.drillStats,
+            timeMs,
+            quality,
+            nowIso
+          );
+          return {
+            ...prev,
+            [scdbId]: {
+              ...existing,
+              status: nextStatus,
+              drillStats: nextStats,
+            },
+          };
+        });
+      }
+    },
+    []
+  );
 
   const setF2lSlotAlg = useCallback(
     (caseId: string, slot: F2lSlot, alg: string | null) => {
@@ -327,17 +415,32 @@ export function useCatalogSlice() {
     );
   }, []);
 
-  // SpeedCubeDB overrides (synced with legacy OLL/PLL IDs when applicable)
+  // SpeedCubeDB overrides (synced with legacy OLL/PLL and F2L IDs when applicable)
   const updateScdbCaseOverride = useCallback(
     (
       caseId: string,
       patch: Partial<ScdbCaseOverride>,
       legacyCaseId?: string | null
     ) => {
-      setScdbOverrides((prev) => ({
-        ...prev,
-        [caseId]: { ...(prev[caseId] ?? {}), ...patch },
-      }));
+      setScdbOverrides((prev) => {
+        const existing = prev[caseId] ?? {};
+        const clearedStats =
+          patch.status !== undefined &&
+          existing.drillStats?.failStreak &&
+          existing.drillStats.failStreak > 0
+            ? { ...existing.drillStats, failStreak: 0 }
+            : existing.drillStats;
+        return {
+          ...prev,
+          [caseId]: {
+            ...existing,
+            ...patch,
+            ...(patch.drillStats === undefined && clearedStats !== undefined
+              ? { drillStats: clearedStats }
+              : {}),
+          },
+        };
+      });
       if (legacyCaseId) {
         const legacyPatch: Partial<
           Pick<CfopCase, "selectedAlg" | "notes" | "status">
@@ -349,6 +452,42 @@ export function useCatalogSlice() {
         if (patch.status !== undefined) legacyPatch.status = patch.status;
         if (Object.keys(legacyPatch).length > 0) {
           updateCase(legacyCaseId, legacyPatch);
+        }
+        if (patch.status !== undefined) {
+          setCases((prev) =>
+            prev.map((c) =>
+              c.id === legacyCaseId &&
+              c.drillStats.failStreak &&
+              c.drillStats.failStreak > 0
+                ? { ...c, drillStats: { ...c.drillStats, failStreak: 0 } }
+                : c
+            )
+          );
+        }
+      }
+      const f2lId = findF2lCaseIdForScdbId(caseId);
+      if (f2lId) {
+        const f2lPatch: Partial<
+          Pick<F2lCase, "selectedAlg" | "notes" | "status">
+        > = {};
+        if (patch.selectedAlg !== undefined) {
+          f2lPatch.selectedAlg = patch.selectedAlg;
+        }
+        if (patch.notes !== undefined) f2lPatch.notes = patch.notes;
+        if (patch.status !== undefined) f2lPatch.status = patch.status;
+        if (Object.keys(f2lPatch).length > 0) {
+          setF2lCases((prev) =>
+            prev.map((c) => {
+              if (c.id !== f2lId) return c;
+              const nextStats =
+                patch.status !== undefined &&
+                c.drillStats.failStreak &&
+                c.drillStats.failStreak > 0
+                  ? { ...c.drillStats, failStreak: 0 }
+                  : c.drillStats;
+              return { ...c, ...f2lPatch, drillStats: nextStats };
+            })
+          );
         }
       }
     },
@@ -414,35 +553,52 @@ export function useCatalogSlice() {
   );
 
   const recordScdbCaseAttempt = useCallback(
-    (caseId: string, timeMs: number, legacyCaseId?: string | null) => {
+    (
+      caseId: string,
+      timeMs: number,
+      legacyCaseId?: string | null,
+      quality: AttemptQuality = "clean",
+      currentResolvedStatus?: CaseStatus
+    ) => {
+      const nowIso = new Date().toISOString();
       setScdbOverrides((prev) => {
         const existing = prev[caseId] ?? {};
-        const prevStats = existing.drillStats ?? {
-          attempts: 0,
-          bestMs: null,
-          avgMs: null,
-        };
-        const nextAttempts = prevStats.attempts + 1;
-        const nextBest =
-          prevStats.bestMs === null
-            ? timeMs
-            : Math.min(prevStats.bestMs, timeMs);
-        const prevTotal = (prevStats.avgMs ?? 0) * prevStats.attempts;
-        const nextAvg = Math.round((prevTotal + timeMs) / nextAttempts);
+        const baseStatus =
+          existing.status ?? currentResolvedStatus ?? "nao_iniciado";
+        const { nextStatus, nextStats } = computeNextPracticeOutcome(
+          baseStatus,
+          existing.drillStats,
+          timeMs,
+          quality,
+          nowIso
+        );
         return {
           ...prev,
           [caseId]: {
             ...existing,
-            drillStats: {
-              attempts: nextAttempts,
-              bestMs: nextBest,
-              avgMs: nextAvg,
-            },
+            status: nextStatus,
+            drillStats: nextStats,
           },
         };
       });
       if (legacyCaseId) {
-        recordCaseAttempt(legacyCaseId, timeMs);
+        recordCaseAttempt(legacyCaseId, timeMs, quality);
+      }
+      const f2lId = findF2lCaseIdForScdbId(caseId);
+      if (f2lId) {
+        setF2lCases((prev) =>
+          prev.map((c) => {
+            if (c.id !== f2lId) return c;
+            const { nextStatus, nextStats } = computeNextPracticeOutcome(
+              c.status,
+              c.drillStats,
+              timeMs,
+              quality,
+              nowIso
+            );
+            return { ...c, status: nextStatus, drillStats: nextStats };
+          })
+        );
       }
     },
     [recordCaseAttempt]
@@ -464,8 +620,12 @@ export function useCatalogSlice() {
       if (legacyCaseId) {
         resetCaseStats(legacyCaseId);
       }
+      const f2lId = findF2lCaseIdForScdbId(caseId);
+      if (f2lId) {
+        resetF2lCaseStats(f2lId);
+      }
     },
-    [resetCaseStats]
+    [resetCaseStats, resetF2lCaseStats]
   );
 
   const batchUpdateScdbStatus = useCallback(
@@ -480,19 +640,55 @@ export function useCatalogSlice() {
       setScdbOverrides((prev) => {
         const next = { ...prev };
         for (const u of updates) {
-          next[u.caseId] = { ...(next[u.caseId] ?? {}), status: u.status };
+          const existing = next[u.caseId] ?? {};
+          const clearedStats =
+            existing.drillStats?.failStreak && existing.drillStats.failStreak > 0
+              ? { ...existing.drillStats, failStreak: 0 }
+              : existing.drillStats;
+          next[u.caseId] = {
+            ...existing,
+            status: u.status,
+            ...(clearedStats !== undefined ? { drillStats: clearedStats } : {}),
+          };
         }
         return next;
       });
       const legacyMap = new Map<string, CaseStatus>();
+      const f2lMap = new Map<string, CaseStatus>();
       for (const u of updates) {
         if (u.legacyCaseId) legacyMap.set(u.legacyCaseId, u.status);
+        const f2lId = findF2lCaseIdForScdbId(u.caseId);
+        if (f2lId) f2lMap.set(f2lId, u.status);
       }
       if (legacyMap.size > 0) {
         setCases((prev) =>
           prev.map((c) => {
             const nextStatus = legacyMap.get(c.id);
-            return nextStatus ? { ...c, status: nextStatus } : c;
+            if (!nextStatus) return c;
+            return {
+              ...c,
+              status: nextStatus,
+              drillStats:
+                c.drillStats.failStreak && c.drillStats.failStreak > 0
+                  ? { ...c.drillStats, failStreak: 0 }
+                  : c.drillStats,
+            };
+          })
+        );
+      }
+      if (f2lMap.size > 0) {
+        setF2lCases((prev) =>
+          prev.map((c) => {
+            const nextStatus = f2lMap.get(c.id);
+            if (!nextStatus) return c;
+            return {
+              ...c,
+              status: nextStatus,
+              drillStats:
+                c.drillStats.failStreak && c.drillStats.failStreak > 0
+                  ? { ...c.drillStats, failStreak: 0 }
+                  : c.drillStats,
+            };
           })
         );
       }
@@ -520,6 +716,7 @@ export function useCatalogSlice() {
     setActiveF2lSlot,
     updateF2lCase,
     setF2lCaseStatus,
+    recordF2lCaseAttempt,
     setF2lSlotAlg,
     addF2lVariant,
     deleteF2lVariant,

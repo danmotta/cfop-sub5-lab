@@ -36,7 +36,10 @@ import {
 } from "@/lib/gamification";
 import type { MetronomeController } from "@/hooks/useMetronome";
 import { solveAllSixCrosses } from "@/lib/crossSolver";
-import { findLegacyCaseIdForScdb } from "@/lib/speedcubedbCatalog";
+import {
+  findF2lCaseIdForScdb,
+  findLegacyCaseIdForScdb,
+} from "@/lib/speedcubedbCatalog";
 import { generate3x3WcaScrambleAsync } from "@/lib/wcaScrambles";
 import type {
   AttemptQuality,
@@ -44,6 +47,7 @@ import type {
   CfopCase,
   DrillCategory,
   F2lCase,
+  F2lSlot,
   GrimoireDrillTarget,
   MetronomeSettings,
   SavedUserReconstruction,
@@ -108,6 +112,7 @@ export type SessionSubTab =
 interface SessionTabProps {
   cases: CfopCase[];
   f2lCases?: F2lCase[];
+  activeF2lSlot?: F2lSlot;
   sessions?: TrainingSession[];
   timerSessions?: TimerSession[];
   customReconstructions?: SavedUserReconstruction[];
@@ -121,11 +126,28 @@ interface SessionTabProps {
   initialCategory?: DrillCategory;
   grimoireDrillTarget?: GrimoireDrillTarget | null;
   onSetCaseStatus: (caseId: string, status: CaseStatus) => void;
-  onRecordCaseAttempt: (caseId: string, timeMs: number) => void;
+  onSetScdbStatus?: (
+    caseId: string,
+    status: CaseStatus,
+    legacyCaseId?: string | null
+  ) => void;
+  onSetF2lCaseStatus?: (caseId: string, status: CaseStatus) => void;
+  onRecordCaseAttempt: (
+    caseId: string,
+    timeMs: number,
+    quality?: AttemptQuality
+  ) => void;
+  onRecordF2lAttempt?: (
+    caseId: string,
+    timeMs: number,
+    quality?: AttemptQuality
+  ) => void;
   onRecordScdbAttempt: (
     caseId: string,
     timeMs: number,
-    legacyCaseId?: string | null
+    legacyCaseId?: string | null,
+    quality?: AttemptQuality,
+    currentStatus?: CaseStatus
   ) => void;
   onSaveSession: (session: TrainingSession) => void;
   onUpdateCurriculum: (patch: Partial<TrainingCurriculumState>) => void;
@@ -150,9 +172,11 @@ const HOLD_DELAY_MS = 280;
 export function SessionTab({
   cases,
   f2lCases = [],
+  activeF2lSlot = "FR",
   sessions = [],
   timerSessions = [],
   customReconstructions = [],
+  scdbOverrides,
   trainingCurriculum,
   twoSidedPllStats,
   metronomeSettings,
@@ -162,7 +186,10 @@ export function SessionTab({
   initialCategory,
   grimoireDrillTarget,
   onSetCaseStatus,
+  onSetScdbStatus,
+  onSetF2lCaseStatus,
   onRecordCaseAttempt,
+  onRecordF2lAttempt,
   onRecordScdbAttempt,
   onSaveSession,
   onUpdateCurriculum,
@@ -240,6 +267,7 @@ export function SessionTab({
   const rafRef = useRef<number | null>(null);
   const ignoreNextKeyUpRef = useRef<boolean>(false);
   const drillScrambleSeqRef = useRef<number>(0);
+  const launchedGrimoireTargetRef = useRef<GrimoireDrillTarget | null>(null);
 
   const categoryMeta = useMemo(
     () =>
@@ -265,7 +293,8 @@ export function SessionTab({
     (
       cat: DrillCategory,
       lastCaseId?: string,
-      nextIdx?: number
+      nextIdx?: number,
+      scdbTargetOverride?: GrimoireDrillTarget | null
     ) => {
       const idx = nextIdx ?? queueIndex;
       const next = generateDrillForCategory(cat, cases, {
@@ -274,7 +303,7 @@ export function SessionTab({
         tpsPool,
         lastCaseId,
         blindTwoLook,
-        scdbTarget: grimoireDrillTarget,
+        scdbTarget: scdbTargetOverride ?? grimoireDrillTarget,
         queueIndex: idx,
       });
       const reqId = ++drillScrambleSeqRef.current;
@@ -326,6 +355,7 @@ export function SessionTab({
         durationMinutes?: 5 | 8 | 10;
         suggestedBpm?: number;
         originTab?: "today" | "practice";
+        scdbTargetOverride?: GrimoireDrillTarget | null;
       }
     ) => {
       const mins = opts?.durationMinutes ?? durationMinutes;
@@ -345,22 +375,34 @@ export function SessionTab({
       setQueueIndex(0);
       setSlowStreak(0);
       setSlowAlertMsg(null);
-      drawDrillForCategory(cat, undefined, 0);
+      drawDrillForCategory(cat, undefined, 0, opts?.scdbTargetOverride);
     },
     [durationMinutes, onUpdateMetronome, drawDrillForCategory]
   );
 
-  // Sync incoming Grimório drill target or History recommendation
-  const [prevGrimoireTarget, setPrevGrimoireTarget] =
-    useState(grimoireDrillTarget);
-  if (grimoireDrillTarget !== prevGrimoireTarget) {
-    setPrevGrimoireTarget(grimoireDrillTarget);
-    if (grimoireDrillTarget && grimoireDrillTarget.cases.length > 0) {
-      setSubTab("practice");
-      setSelectedCategory("scdb_set_drill");
-      setPhase("idle");
+  // Auto-launch 1-click drill when arriving from Algoritmos or F2L with a target set
+  useEffect(() => {
+    if (
+      !grimoireDrillTarget ||
+      grimoireDrillTarget.cases.length === 0 ||
+      launchedGrimoireTargetRef.current === grimoireDrillTarget
+    ) {
+      return;
     }
-  }
+    launchedGrimoireTargetRef.current = grimoireDrillTarget;
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
+      startDrillImmediately("scdb_set_drill", {
+        durationMinutes: 10,
+        originTab: "practice",
+        scdbTargetOverride: grimoireDrillTarget,
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [grimoireDrillTarget, startDrillImmediately]);
 
   const [prevInitialCategory, setPrevInitialCategory] =
     useState(initialCategory);
@@ -607,10 +649,36 @@ export function SessionTab({
         currentDrill.repsPerAttempt && currentDrill.repsPerAttempt > 1
           ? Math.round(pendingTimeMs / currentDrill.repsPerAttempt)
           : pendingTimeMs;
-      onRecordCaseAttempt(currentDrill.caseRef.id, perExecMs);
+      onRecordCaseAttempt(currentDrill.caseRef.id, perExecMs, quality);
     } else if (currentDrill.scdbCaseRef) {
-      const legacyId = findLegacyCaseIdForScdb(currentDrill.scdbCaseRef);
-      onRecordScdbAttempt(currentDrill.scdbCaseRef.id, pendingTimeMs, legacyId);
+      const scdbRef = currentDrill.scdbCaseRef;
+      const customMatch = cases.find((c) => c.id === scdbRef.id);
+      if (customMatch) {
+        onRecordCaseAttempt(scdbRef.id, pendingTimeMs, quality);
+      } else if (/^f2l-\d{2}$/.test(scdbRef.id)) {
+        onRecordF2lAttempt?.(scdbRef.id, pendingTimeMs, quality);
+      } else {
+        const legacyId = findLegacyCaseIdForScdb(scdbRef);
+        const legacyMatch = legacyId
+          ? cases.find((c) => c.id === legacyId)
+          : undefined;
+        const f2lId = findF2lCaseIdForScdb(scdbRef);
+        const f2lMatch = f2lId
+          ? f2lCases.find((c) => c.id === f2lId)
+          : undefined;
+        const currentStatus =
+          scdbOverrides[scdbRef.id]?.status ??
+          legacyMatch?.status ??
+          f2lMatch?.status ??
+          "nao_iniciado";
+        onRecordScdbAttempt(
+          scdbRef.id,
+          pendingTimeMs,
+          legacyId,
+          quality,
+          currentStatus
+        );
+      }
     }
 
     const nextIdx = queueIndex + 1;
@@ -839,6 +907,60 @@ export function SessionTab({
     });
   };
 
+  const activeDrillCaseStatus = useMemo<CaseStatus | null>(() => {
+    if (liveCase) return liveCase.status;
+    const scdbRef = currentDrill?.scdbCaseRef;
+    if (!scdbRef) return null;
+    const customMatch = cases.find((c) => c.id === scdbRef.id);
+    if (customMatch) return customMatch.status;
+    if (/^f2l-\d{2}$/.test(scdbRef.id)) {
+      return f2lCases.find((c) => c.id === scdbRef.id)?.status ?? "nao_iniciado";
+    }
+    const legacyId = findLegacyCaseIdForScdb(scdbRef);
+    const legacyMatch = legacyId
+      ? cases.find((c) => c.id === legacyId)
+      : undefined;
+    const f2lId = findF2lCaseIdForScdb(scdbRef);
+    const f2lMatch = f2lId
+      ? f2lCases.find((c) => c.id === f2lId)
+      : undefined;
+    return (
+      scdbOverrides[scdbRef.id]?.status ??
+      legacyMatch?.status ??
+      f2lMatch?.status ??
+      "nao_iniciado"
+    );
+  }, [liveCase, currentDrill, cases, f2lCases, scdbOverrides]);
+
+  const handleChangeActiveDrillCaseStatus = useCallback(
+    (nextStatus: CaseStatus) => {
+      if (liveCase) {
+        onSetCaseStatus(liveCase.id, nextStatus);
+        return;
+      }
+      const scdbRef = currentDrill?.scdbCaseRef;
+      if (!scdbRef) return;
+      if (cases.some((c) => c.id === scdbRef.id)) {
+        onSetCaseStatus(scdbRef.id, nextStatus);
+        return;
+      }
+      if (/^f2l-\d{2}$/.test(scdbRef.id)) {
+        onSetF2lCaseStatus?.(scdbRef.id, nextStatus);
+        return;
+      }
+      const legacyId = findLegacyCaseIdForScdb(scdbRef);
+      onSetScdbStatus?.(scdbRef.id, nextStatus, legacyId);
+    },
+    [
+      liveCase,
+      currentDrill,
+      cases,
+      onSetCaseStatus,
+      onSetF2lCaseStatus,
+      onSetScdbStatus,
+    ]
+  );
+
   const levelConfigured = Boolean(
     trainingCurriculum.levelConfigured || trainingCurriculum.splits.updatedAt
   );
@@ -961,6 +1083,9 @@ export function SessionTab({
           selectedRotations={selectedRotations}
           onSelectRotations={setSelectedRotations}
           onSetCaseStatus={onSetCaseStatus}
+          activeF2lSlot={grimoireDrillTarget?.f2lSlot ?? activeF2lSlot}
+          activeCaseStatus={activeDrillCaseStatus}
+          onSetActiveCaseStatus={handleChangeActiveDrillCaseStatus}
           onSkipDrill={() =>
             drawDrillForCategory(
               selectedCategory,

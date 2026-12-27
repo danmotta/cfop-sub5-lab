@@ -235,11 +235,11 @@ export const DRILL_CATEGORIES: DrillCategoryMeta[] = [
   },
   {
     id: "scdb_set_drill",
-    title: "Treino do Conjunto (Grimório)",
+    title: "Treino de Algoritmos (10 min)",
     shortTitle: "Conjunto",
-    subtitle: "Casos importados do SpeedCubeDB",
+    subtitle: "Revisão focada dos casos selecionados",
     description:
-      "Prática direcionada do conjunto e subgrupo enviados diretamente da aba Grimório.",
+      "Prática cronometrada dos casos enviados de Algoritmos ou F2L com promoção automática sem regressão.",
     accent: "amber",
     feedbackLabels: {
       clean: "Execução Limpa",

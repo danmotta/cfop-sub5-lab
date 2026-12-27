@@ -1,5 +1,5 @@
 import { invertAlgorithm, parseAlgorithm } from "@/lib/cubeUtils";
-import type { F2lCase, F2lSlot } from "@/types/cfop";
+import type { F2lCase, F2lSlot, ScdbCase } from "@/types/cfop";
 
 export type CubeColor = "U" | "R" | "F" | "D" | "L" | "B";
 
@@ -100,6 +100,32 @@ export function getActiveAlgForSlot(f2lCase: F2lCase, slot: F2lSlot): string {
  */
 export function getF2lSetupScramble(alg: string): string {
   return invertAlgorithm(alg);
+}
+
+/**
+ * Adapts an F2lCase into a ScdbCase so it can be launched directly in
+ * SessionTab's scdb_set_drill flow while preserving the active slot.
+ */
+export function f2lCaseToScdbCase(f2lCase: F2lCase, slot: F2lSlot): ScdbCase {
+  const activeAlg = getActiveAlgForSlot(f2lCase, slot);
+  const setup = getF2lSetupScramble(activeAlg);
+  return {
+    id: f2lCase.id,
+    code: f2lCase.code,
+    model: "3x3",
+    setId: "F2L",
+    subgroup: `${f2lCase.category} · Slot ${slot}`,
+    setup,
+    standardAlg: activeAlg,
+    orientations: [
+      {
+        index: 0,
+        label: `Slot ${slot}`,
+        algs: [activeAlg],
+      },
+    ],
+    visual: { kind: "badge" },
+  };
 }
 
 // =========================================================================

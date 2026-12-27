@@ -3,6 +3,7 @@ import type {
   CfopCase,
   CustomVariant,
   DrillStats,
+  F2lCase,
   ScdbCase,
   ScdbCaseOverride,
   ScdbManifest,
@@ -121,6 +122,42 @@ export function findLegacyCaseIdForScdb(scdbCase: ScdbCase): string | null {
   return null;
 }
 
+export function findF2lCaseIdForScdbId(scdbCaseId: string): string | null {
+  if (/^f2l-\d{2}$/.test(scdbCaseId)) return scdbCaseId;
+  const m = scdbCaseId.match(/^scdb:3x3:F2L:f2l_(\d{1,2})$/i);
+  if (!m) return null;
+  const num = Number(m[1]);
+  if (num >= 1 && num <= 41) {
+    return `f2l-${String(num).padStart(2, "0")}`;
+  }
+  return null;
+}
+
+export function findF2lCaseIdForScdb(scdbCase: ScdbCase): string | null {
+  const byId = findF2lCaseIdForScdbId(scdbCase.id);
+  if (byId) return byId;
+  if (scdbCase.model === "3x3" && scdbCase.setId === "F2L") {
+    const m = scdbCase.code.match(/(\d{1,2})/);
+    if (m) {
+      const num = Number(m[1]);
+      if (num >= 1 && num <= 41) {
+        return `f2l-${String(num).padStart(2, "0")}`;
+      }
+    }
+  }
+  return null;
+}
+
+export function scdbIdFromF2lCaseId(f2lCaseId: string): string | null {
+  const m = f2lCaseId.match(/^f2l-(\d{2})$/);
+  if (!m) return null;
+  const num = Number(m[1]);
+  if (num >= 1 && num <= 41) {
+    return `scdb:3x3:F2L:f2l_${num}`;
+  }
+  return null;
+}
+
 export interface ResolvedScdbCaseState {
   status: CaseStatus;
   selectedAlg: string;
@@ -128,29 +165,36 @@ export interface ResolvedScdbCaseState {
   customVariants: CustomVariant[];
   drillStats: DrillStats;
   legacyCase: CfopCase | null;
+  f2lCase: F2lCase | null;
 }
 
 export function resolveScdbCaseState(
   scdbCase: ScdbCase,
   overrides: Record<string, ScdbCaseOverride>,
-  legacyCasesById: Map<string, CfopCase>
+  legacyCasesById: Map<string, CfopCase>,
+  f2lCasesById?: Map<string, F2lCase>
 ): ResolvedScdbCaseState {
   const legacyId = findLegacyCaseIdForScdb(scdbCase);
   const legacy = legacyId ? legacyCasesById.get(legacyId) ?? null : null;
+  const f2lId = findF2lCaseIdForScdb(scdbCase);
+  const f2lCase = f2lId && f2lCasesById ? f2lCasesById.get(f2lId) ?? null : null;
   const ov = overrides[scdbCase.id];
 
   return {
-    status: ov?.status ?? legacy?.status ?? "nao_iniciado",
+    status: ov?.status ?? legacy?.status ?? f2lCase?.status ?? "nao_iniciado",
     selectedAlg:
       ov?.selectedAlg ??
       legacy?.selectedAlg ??
+      f2lCase?.selectedAlg ??
       scdbCase.standardAlg ??
       scdbCase.orientations[0]?.algs[0] ??
       "",
-    notes: ov?.notes ?? legacy?.notes ?? "",
+    notes: ov?.notes ?? legacy?.notes ?? f2lCase?.notes ?? "",
     customVariants: ov?.customVariants ?? legacy?.customVariants ?? [],
     drillStats: ov?.drillStats ??
-      legacy?.drillStats ?? { attempts: 0, bestMs: null, avgMs: null },
+      legacy?.drillStats ??
+      f2lCase?.drillStats ?? { attempts: 0, bestMs: null, avgMs: null },
     legacyCase: legacy,
+    f2lCase,
   };
 }

@@ -5,13 +5,22 @@ import {
   Check,
   Copy,
   Lightbulb,
+  Play,
   Search,
   SlidersHorizontal,
+  Timer,
   X,
 } from "lucide-react";
 import { F2L_CATEGORIES } from "@/data/f2lData";
-import { getActiveAlgForSlot } from "@/lib/f2lUtils";
-import type { CaseStatus, F2lCase, F2lSlot } from "@/types/cfop";
+import { getCaseReviewSignal, isCaseInStudyQueue } from "@/lib/caseMastery";
+import { formatTimeMs } from "@/lib/cubeUtils";
+import { f2lCaseToScdbCase, getActiveAlgForSlot } from "@/lib/f2lUtils";
+import type {
+  CaseStatus,
+  F2lCase,
+  F2lSlot,
+  GrimoireDrillTarget,
+} from "@/types/cfop";
 import { F2lIsometricDiagram } from "./F2lIsometricDiagram";
 import { STATUS_CONFIG, StatusPills } from "./StatusPill";
 
@@ -21,9 +30,10 @@ interface F2lTabProps {
   onChangeSlot: (slot: F2lSlot) => void;
   onSetStatus: (caseId: string, status: CaseStatus) => void;
   onSelectCase: (f2lCase: F2lCase) => void;
+  onTrainSet?: (target: GrimoireDrillTarget) => void;
 }
 
-type StatusFilter = "ALL" | CaseStatus;
+type StatusFilter = "ALL" | "STUDY_QUEUE" | CaseStatus;
 
 export const SLOT_OPTIONS: {
   id: F2lSlot;
@@ -42,6 +52,7 @@ export function F2lTab({
   onChangeSlot,
   onSetStatus,
   onSelectCase,
+  onTrainSet,
 }: F2lTabProps) {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
@@ -53,9 +64,20 @@ export function F2lTab({
     return { total: f2lCases.length, mastered };
   }, [f2lCases]);
 
+  const { studyF2lCases, overdueF2lCount } = useMemo(() => {
+    const queue = f2lCases.filter((c) =>
+      isCaseInStudyQueue(c.status, c.drillStats)
+    );
+    const overdue = queue.filter(
+      (c) => getCaseReviewSignal(c.status, c.drillStats).needsReview
+    ).length;
+    return { studyF2lCases: queue, overdueF2lCount: overdue };
+  }, [f2lCases]);
+
   const statusCounts = useMemo(() => {
     const counts: Record<StatusFilter, number> = {
       ALL: f2lCases.length,
+      STUDY_QUEUE: studyF2lCases.length,
       dominado: 0,
       revisando: 0,
       aprendendo: 0,
@@ -65,12 +87,16 @@ export function F2lTab({
       counts[c.status] += 1;
     }
     return counts;
-  }, [f2lCases]);
+  }, [f2lCases, studyF2lCases.length]);
 
   const filteredCases = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return f2lCases.filter((c) => {
-      if (statusFilter !== "ALL" && c.status !== statusFilter) return false;
+      if (statusFilter === "STUDY_QUEUE") {
+        if (!isCaseInStudyQueue(c.status, c.drillStats)) return false;
+      } else if (statusFilter !== "ALL" && c.status !== statusFilter) {
+        return false;
+      }
       if (categoryFilter !== "ALL" && c.category !== categoryFilter) return false;
       if (q) {
         const activeAlg = getActiveAlgForSlot(c, activeSlot);
@@ -159,7 +185,7 @@ export function F2lTab({
                     role="radio"
                     aria-checked={active}
                     onClick={() => onChangeSlot(slot.id)}
-                    className={`flex cursor-pointer flex-col items-center rounded-xl border px-2.5 py-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70 ${
+                    className={`flex min-h-11 cursor-pointer flex-col items-center justify-center rounded-xl border px-2.5 py-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70 ${
                       active
                         ? "border-amber-400 bg-amber-400 text-zinc-950 shadow-sm"
                         : "border-zinc-800 bg-zinc-950 text-zinc-300 hover:border-zinc-700 hover:text-white"
@@ -182,49 +208,115 @@ export function F2lTab({
           </div>
         </div>
 
-        {/* Status Counters */}
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          {(
-            [
-              { key: "ALL" as const, label: "Todos" },
-              { key: "dominado" as const, label: "Dominado" },
-              { key: "revisando" as const, label: "Revisando" },
-              { key: "aprendendo" as const, label: "Aprendendo" },
-              { key: "nao_iniciado" as const, label: "Não iniciado" },
-            ] as const
-          ).map(({ key, label }) => {
-            const active = statusFilter === key;
-            const dotClass =
-              key === "ALL" ? "bg-zinc-200" : STATUS_CONFIG[key].dotClass;
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setStatusFilter(key)}
-                className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70 ${
-                  active
-                    ? "border-amber-400/70 bg-amber-400/15 text-amber-100"
-                    : "border-zinc-800 bg-zinc-900/70 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
-                }`}
-              >
-                <span className={`h-2 w-2 rounded-full ${dotClass}`} />
-                <span>{label}</span>
-                <span className="rounded-full bg-zinc-950/90 px-1.5 py-0.2 font-mono text-[11px] tabular-nums text-zinc-300">
-                  {statusCounts[key]}
-                </span>
-              </button>
-            );
-          })}
+        {/* Status Counters + 1-Click Practice Actions */}
+        <div className="mt-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { key: "ALL" as const, label: "Todos" },
+                ...(studyF2lCases.length > 0
+                  ? [
+                      {
+                        key: "STUDY_QUEUE" as const,
+                        label:
+                          overdueF2lCount > 0 ? "Revisar" : "Em estudo",
+                      },
+                    ]
+                  : []),
+                { key: "dominado" as const, label: "Dominado" },
+                { key: "revisando" as const, label: "Revisando" },
+                { key: "aprendendo" as const, label: "Aprendendo" },
+                { key: "nao_iniciado" as const, label: "Não iniciado" },
+              ] as const
+            ).map(({ key, label }) => {
+              const active = statusFilter === key;
+              const dotClass =
+                key === "ALL"
+                  ? "bg-zinc-200"
+                  : key === "STUDY_QUEUE"
+                    ? "bg-amber-400"
+                    : STATUS_CONFIG[key].dotClass;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setStatusFilter(key)}
+                  className={`inline-flex min-h-11 lg:min-h-8 cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium whitespace-nowrap transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70 ${
+                    active
+                      ? "border-amber-400/70 bg-amber-400/15 text-amber-100"
+                      : "border-zinc-800 bg-zinc-900/70 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+                  }`}
+                >
+                  <span className={`h-2 w-2 rounded-full ${dotClass}`} />
+                  <span>{label}</span>
+                  <span className="rounded-full bg-zinc-950/90 px-1.5 py-0.2 font-mono text-[11px] tabular-nums text-zinc-300">
+                    {statusCounts[key]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {onTrainSet && (
+            <div className="flex flex-wrap items-center gap-2">
+              {studyF2lCases.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onTrainSet({
+                      model: "3x3",
+                      setId: "F2L",
+                      setLabel: `F2L (${activeSlot}) · Em estudo`,
+                      f2lSlot: activeSlot,
+                      cases: studyF2lCases.map((c) =>
+                        f2lCaseToScdbCase(c, activeSlot)
+                      ),
+                    })
+                  }
+                  className="inline-flex min-h-11 lg:min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-3.5 py-2 text-xs font-bold text-emerald-200 whitespace-nowrap transition hover:bg-emerald-500/25"
+                >
+                  <Play className="h-3.5 w-3.5 fill-current" />
+                  Revisar casos em estudo ({studyF2lCases.length})
+                </button>
+              )}
+              {filteredCases.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onTrainSet({
+                      model: "3x3",
+                      setId: "F2L",
+                      setLabel: `F2L (${activeSlot})`,
+                      subgroup:
+                        categoryFilter !== "ALL" ? categoryFilter : undefined,
+                      f2lSlot: activeSlot,
+                      cases: filteredCases.map((c) =>
+                        f2lCaseToScdbCase(c, activeSlot)
+                      ),
+                    })
+                  }
+                  className={`inline-flex min-h-11 lg:min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold whitespace-nowrap transition ${
+                    studyF2lCases.length > 0
+                      ? "border-zinc-700 bg-zinc-900 text-zinc-200 hover:border-zinc-600 hover:text-white"
+                      : "border-emerald-400/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25"
+                  }`}
+                >
+                  <Play className="h-3.5 w-3.5 fill-current" />
+                  Treinar F2L ({filteredCases.length})
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </section>
 
       {/* Filter Bar */}
-      <section className="flex flex-col gap-3 rounded-2xl border border-zinc-800/80 bg-zinc-950/60 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <section className="flex flex-col gap-3 rounded-2xl border border-zinc-800/80 bg-zinc-950/60 p-4 lg:flex-row lg:items-center lg:justify-between">
         <select
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
           aria-label="Filtrar casos F2L por categoria"
-          className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-medium text-zinc-200 focus:border-amber-400 focus:outline-none"
+          className="min-h-11 lg:min-h-9 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-base lg:text-xs font-medium text-zinc-200 focus:border-amber-400 focus:outline-none"
         >
           <option value="ALL">Todas as categorias (7 grupos)</option>
           {F2L_CATEGORIES.map((cat) => (
@@ -234,20 +326,20 @@ export function F2lTab({
           ))}
         </select>
 
-        <div className="relative flex-1 sm:max-w-sm">
+        <div className="relative flex-1 lg:max-w-sm">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Buscar F2L 12, branco no topo, R U' R'..."
-            className="w-full rounded-xl border border-zinc-800 bg-zinc-900 py-2 pl-9 pr-8 text-xs text-zinc-100 placeholder-zinc-500 focus:border-amber-400 focus:outline-none"
+            className="min-h-11 lg:min-h-9 w-full rounded-xl border border-zinc-800 bg-zinc-900 py-2 pl-9 pr-11 text-base lg:text-xs text-zinc-100 placeholder-zinc-500 focus:border-amber-400 focus:outline-none"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer text-zinc-500 hover:text-zinc-200"
+              className="absolute right-1 top-1/2 flex min-h-11 min-w-11 lg:min-h-7 lg:min-w-7 -translate-y-1/2 cursor-pointer items-center justify-center text-zinc-500 hover:text-zinc-200"
               aria-label="Limpar busca"
             >
               <X className="h-3.5 w-3.5" />
@@ -295,6 +387,10 @@ export function F2lTab({
             const isCopied = copiedId === f2lCase.id;
             const intuitiveDisplay =
               f2lCase.intuitiveNote.trim() || f2lCase.intuitiveHint;
+            const reviewSignal = getCaseReviewSignal(
+              f2lCase.status,
+              f2lCase.drillStats
+            );
 
             return (
               <article
@@ -320,18 +416,37 @@ export function F2lTab({
                         <span className="rounded-md border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-zinc-400">
                           {f2lCase.category}
                         </span>
+                        {reviewSignal.needsReview && reviewSignal.label && (
+                          <span
+                            className={`rounded-md border px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap ${
+                              reviewSignal.reason === "fail_streak"
+                                ? "border-rose-400/40 bg-rose-500/15 text-rose-200"
+                                : "border-amber-400/40 bg-amber-500/15 text-amber-200"
+                            }`}
+                          >
+                            {reviewSignal.label}
+                          </span>
+                        )}
                       </div>
 
-                      <span
-                        className={`rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-bold ${
-                          hasSlotOverride
-                            ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
-                            : "border-amber-400/30 bg-amber-400/10 text-amber-300"
-                        }`}
-                      >
-                        {activeSlot}
-                        {hasSlotOverride ? " · Custom" : ""}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {f2lCase.drillStats.attempts > 0 && (
+                          <span className="inline-flex items-center gap-1 rounded-md border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-zinc-400">
+                            <Timer className="h-3 w-3 text-amber-400" />
+                            {formatTimeMs(f2lCase.drillStats.avgMs)}
+                          </span>
+                        )}
+                        <span
+                          className={`rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                            hasSlotOverride
+                              ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
+                              : "border-amber-400/30 bg-amber-400/10 text-amber-300"
+                          }`}
+                        >
+                          {activeSlot}
+                          {hasSlotOverride ? " · Custom" : ""}
+                        </span>
+                      </div>
                     </div>
 
                     {/* Active Algorithm in Selected Slot */}
@@ -345,7 +460,8 @@ export function F2lTab({
                           handleCopyAlg(e, f2lCase.id, activeAlg)
                         }
                         title="Copiar algoritmo"
-                        className="shrink-0 cursor-pointer rounded-lg border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-100"
+                        aria-label={`Copiar algoritmo de ${f2lCase.code}`}
+                        className="flex min-h-11 min-w-11 lg:min-h-8 lg:min-w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-100"
                       >
                         {isCopied ? (
                           <Check className="h-3.5 w-3.5 text-emerald-400" />
@@ -378,7 +494,7 @@ export function F2lTab({
                       e.stopPropagation();
                       onSelectCase(f2lCase);
                     }}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-700/80 bg-zinc-900 px-2.5 py-1 text-xs font-medium text-zinc-200 transition hover:border-amber-400/60 hover:text-amber-200"
+                    className="inline-flex min-h-11 lg:min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-700/80 bg-zinc-900 px-2.5 py-1 text-xs font-medium text-zinc-200 whitespace-nowrap transition hover:border-amber-400/60 hover:text-amber-200"
                   >
                     <SlidersHorizontal className="h-3.5 w-3.5" />
                     Detalhes / Variantes

@@ -63,6 +63,117 @@ export interface GrimoirePresetConfig {
   matchesCase: (c: ScdbCase) => boolean;
 }
 
+const CORE_3X3_SET_IDS = new Set(["F2L", "OLL", "PLL"]);
+
+export function isAdvancedSet(modelId: string, setId: string): boolean {
+  if (modelId === "3x3") {
+    return !CORE_3X3_SET_IDS.has(setId);
+  }
+  return false;
+}
+
+const SET_PURPOSE_DESCRIPTIONS: Record<string, string> = {
+  // 3×3 Essenciais (CFOP)
+  "3x3:F2L":
+    "Monta as duas primeiras camadas em pares (canto + aresta) logo após a cruz.",
+  "3x3:OLL":
+    "Deixa toda a face amarela para cima em um único passo (57 casos; comece pelo 2-Look).",
+  "3x3:PLL":
+    "Resolve a posição final das peças da última camada em um passo (21 casos; comece pelo 2-Look).",
+  // 3×3 Avançados
+  "3x3:AdvancedF2L":
+    "Soluções curtas para pares travados ou mal posicionados em outros slots do F2L.",
+  "3x3:COLL":
+    "Orienta o topo e já posiciona os cantos ao mesmo tempo (quando a cruz amarela está pronta).",
+  "3x3:WV":
+    "Winter Variation: resolve a face amarela enquanto você encaixa o último par do F2L.",
+  "3x3:SV":
+    "Summer Variation: alternativa para pular a OLL ao inserir um par F2L montado.",
+  "3x3:ZBLL":
+    "Resolve toda a última camada em 1 algoritmo quando a cruz amarela já está pronta (472 casos).",
+  "3x3:OLLCP":
+    "Faz OLL e já resolve os cantos da última camada para garantir uma PLL mais rápida.",
+  "3x3:VLS":
+    "Orienta toda a última camada durante a inserção do último par do F2L.",
+  "3x3:CLS":
+    "Insere o último canto do F2L já orientando a face amarela.",
+  "3x3:ELL":
+    "Permuta e orienta apenas as 4 arestas da última camada.",
+  "3x3:CMLL":
+    "Última camada de cantos usada no método Roux (ignora a fatia central M).",
+  "3x3:SBLS":
+    "Encaixa o último par do segundo bloco (usado no método Roux).",
+  "3x3:EO4A":
+    "Orientação de arestas do passo 4a do método Roux.",
+  "3x3:AntiPLL":
+    "Variações de PLL quando as arestas ou cantos chegam deslocados.",
+  "3x3:FRUF":
+    "Sequências curtas usando apenas movimentos F, R e U.",
+  "3x3:1LLL":
+    "Resolve toda a última camada em um único algoritmo (nível enciclopédia).",
+  // Outras modalidades
+  "2x2:OrtegaOLL":
+    "Orienta a face oposta do 2×2 — ideal para começar no método Ortega.",
+  "2x2:OrtegaPBL":
+    "Permuta as duas camadas do 2×2 de uma vez no método Ortega.",
+  "2x2:CLL":
+    "Resolve a última camada inteira do 2×2 em um único passo (40 casos).",
+  "2x2:EG1":
+    "Resolve o 2×2 em um passo quando a face de baixo tem barra adjacente.",
+  "2x2:EG2":
+    "Resolve o 2×2 em um passo quando a face de baixo tem troca diagonal.",
+  "4x4:OLLParity":
+    "Corrige a paridade de uma aresta invertida na última camada do 4×4.",
+  "4x4:PLLParity":
+    "Corrige a troca impossível de duas peças opostas ou adjacentes no 4×4.",
+  "5x5:L2E":
+    "Finaliza os dois últimos pares de arestas no 5×5.",
+  "5x5:L2C":
+    "Finaliza os dois últimos centros no 5×5.",
+  "Megaminx:MegaminxEO":
+    "Forma a estrela cinza no topo do Megaminx.",
+  "Megaminx:MegaminxCO":
+    "Orienta todos os cantos do topo do Megaminx.",
+  "Megaminx:MegaminxEP":
+    "Permuta as 5 arestas do topo do Megaminx.",
+  "Megaminx:MegaminxCP":
+    "Permuta os 5 cantos do topo do Megaminx.",
+  "Megaminx:MegaminxOLL":
+    "Orienta toda a última camada do Megaminx em um único algoritmo.",
+  "Megaminx:MegaminxPLL":
+    "Permuta toda a última camada do Megaminx em um único passo (A–Z).",
+  "Pyraminx:L3E":
+    "Resolve as 3 últimas arestas do Pyraminx.",
+  "Pyraminx:L4E":
+    "Resolve as 4 últimas arestas do Pyraminx em um único passo.",
+  "Skewb:SarahsAdvanced":
+    "Resolve a última camada do Skewb pelo método avançado de Sarah.",
+  "SQ1:SQ1CS":
+    "Transforma o Square-1 de volta ao formato de cubo.",
+  "SQ1:SQ1CO":
+    "Separa os cantos por cor (amarelo em cima, branco embaixo).",
+  "SQ1:SQ1EO":
+    "Separa as arestas por cor no Square-1.",
+  "SQ1:SQ1CP":
+    "Permuta os cantos das duas camadas do Square-1.",
+  "SQ1:SQ1Parity":
+    "Corrige a paridade de arestas no Square-1.",
+  "SQ1:SQ1EP":
+    "Permuta as arestas finais das duas camadas do Square-1.",
+  "SQ1:Lin":
+    "Finaliza a última camada do Square-1 no método Lin.",
+};
+
+export function getSetPurposeDescription(
+  modelId: string,
+  setId: string,
+  fallbackLabel?: string
+): string {
+  const exact = SET_PURPOSE_DESCRIPTIONS[`${modelId}:${setId}`];
+  if (exact) return exact;
+  return `Lista de algoritmos e diagramas de ${fallbackLabel || setId} com progresso salvo neste dispositivo.`;
+}
+
 interface MegaminxSetRule {
   badge: string;
   category: string;

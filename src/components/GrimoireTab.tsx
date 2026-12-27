@@ -4,7 +4,10 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
+  Boxes,
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   ExternalLink,
   LayoutGrid,
@@ -19,6 +22,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { getCaseReviewSignal, isCaseInStudyQueue } from "@/lib/caseMastery";
 import { formatTimeMs } from "@/lib/cubeUtils";
 import {
   customCaseToScdbCase,
@@ -30,6 +34,8 @@ import {
 import {
   buildGrimoireStructure,
   getPresetForModelSet,
+  getSetPurposeDescription,
+  isAdvancedSet,
   modelIdToSlug,
   type GrimoireGroup,
 } from "@/lib/grimoireStructure";
@@ -43,6 +49,7 @@ import type {
   CaseStatus,
   CfopCase,
   CustomPuzzleId,
+  F2lCase,
   GrimoireDrillTarget,
   ScdbCase,
   ScdbCaseOverride,
@@ -58,6 +65,7 @@ import { StatusPills } from "./StatusPill";
 
 export interface GrimoireTabProps {
   cases: CfopCase[];
+  f2lCases?: F2lCase[];
   scdbOverrides: Record<string, ScdbCaseOverride>;
   onSetStatus: (caseId: string, status: CaseStatus) => void;
   onSetScdbStatus: (
@@ -80,13 +88,14 @@ export interface GrimoireTabProps {
   onSelectCase: (cfopCase: CfopCase) => void;
   onSelectScdbCase: (scdbCase: ScdbCase) => void;
   onOpenNewAlgModal: (initialPuzzle?: CustomPuzzleId) => void;
+  onOpenF2lTab?: () => void;
   onTrainSet: (target: GrimoireDrillTarget) => void;
   initialModel?: string;
   initialSetId?: string;
   dedicatedPageMode?: boolean;
 }
 
-type StatusFilter = "ALL" | CaseStatus;
+type StatusFilter = "ALL" | "STUDY_QUEUE" | CaseStatus;
 const CUSTOM_MODEL_ID = "__CUSTOM__";
 const CUSTOM_SET_ID = "__CUSTOM_SET__";
 const PAGE_SIZE = 60;
@@ -163,6 +172,7 @@ function PuzzleBadgeSvg({ modelId }: { modelId: string }) {
 
 export function GrimoireTab({
   cases,
+  f2lCases,
   scdbOverrides,
   onSetStatus,
   onSetScdbStatus,
@@ -171,6 +181,7 @@ export function GrimoireTab({
   onSelectCase,
   onSelectScdbCase,
   onOpenNewAlgModal,
+  onOpenF2lTab,
   onTrainSet,
   initialModel,
   initialSetId,
@@ -199,12 +210,25 @@ export function GrimoireTab({
 
   const [activeGroupId, setActiveGroupId] = useState<string | null>(null);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [showAdvancedSets, setShowAdvancedSets] = useState<boolean>(() =>
+    Boolean(
+      initialModel &&
+        initialSetId &&
+        isAdvancedSet(initialModel, initialSetId)
+    )
+  );
 
   const legacyCasesById = useMemo(() => {
     const map = new Map<string, CfopCase>();
     for (const c of cases) map.set(c.id, c);
     return map;
   }, [cases]);
+
+  const f2lCasesById = useMemo(() => {
+    const map = new Map<string, F2lCase>();
+    for (const c of f2lCases ?? []) map.set(c.id, c);
+    return map;
+  }, [f2lCases]);
 
   const customCases = useMemo(
     () => cases.filter((c) => c.isCustomCase),
@@ -351,12 +375,13 @@ export function GrimoireTab({
       const resolved = resolveScdbCaseState(
         scdbCase,
         scdbOverrides,
-        legacyCasesById
+        legacyCasesById,
+        f2lCasesById
       );
       map.set(scdbCase.id, { scdbCase, legacyId, resolved });
     }
     return map;
-  }, [activeSetData, isViewingCustomView, scdbOverrides, legacyCasesById]);
+  }, [activeSetData, isViewingCustomView, scdbOverrides, legacyCasesById, f2lCasesById]);
 
   const getScdbStatus = useCallback(
     (c: ScdbCase): CaseStatus =>
@@ -364,9 +389,52 @@ export function GrimoireTab({
     [resolvedByCaseId]
   );
 
+  const getScdbReviewNeeded = useCallback(
+    (c: ScdbCase): boolean => {
+      const entry = resolvedByCaseId.get(c.id);
+      if (!entry) return false;
+      return getCaseReviewSignal(entry.resolved.status, entry.resolved.drillStats)
+        .needsReview;
+    },
+    [resolvedByCaseId]
+  );
+
+  const { studyQueueCases, overdueCount } = useMemo(() => {
+    if (isViewingCustomView) {
+      const due = activeCustomSource.filter((c) =>
+        isCaseInStudyQueue(c.status, c.drillStats)
+      );
+      const overdue = due.filter(
+        (c) => getCaseReviewSignal(c.status, c.drillStats).needsReview
+      ).length;
+      return {
+        studyQueueCases: due.map(customCaseToScdbCase),
+        overdueCount: overdue,
+      };
+    }
+    const queue: ScdbCase[] = [];
+    let overdue = 0;
+    for (const item of resolvedByCaseId.values()) {
+      if (isCaseInStudyQueue(item.resolved.status, item.resolved.drillStats)) {
+        queue.push({
+          ...item.scdbCase,
+          standardAlg: item.resolved.selectedAlg || item.scdbCase.standardAlg,
+        });
+        if (
+          getCaseReviewSignal(item.resolved.status, item.resolved.drillStats)
+            .needsReview
+        ) {
+          overdue += 1;
+        }
+      }
+    }
+    return { studyQueueCases: queue, overdueCount: overdue };
+  }, [isViewingCustomView, activeCustomSource, resolvedByCaseId]);
+
   const setStats = useMemo(() => {
     const counts: Record<StatusFilter, number> = {
       ALL: 0,
+      STUDY_QUEUE: 0,
       dominado: 0,
       revisando: 0,
       aprendendo: 0,
@@ -374,12 +442,20 @@ export function GrimoireTab({
     };
     if (isViewingCustomView) {
       counts.ALL = activeCustomSource.length;
-      for (const c of activeCustomSource) counts[c.status] += 1;
+      for (const c of activeCustomSource) {
+        counts[c.status] += 1;
+        if (isCaseInStudyQueue(c.status, c.drillStats)) {
+          counts.STUDY_QUEUE += 1;
+        }
+      }
       return counts;
     }
     counts.ALL = resolvedByCaseId.size;
     for (const item of resolvedByCaseId.values()) {
       counts[item.resolved.status] += 1;
+      if (isCaseInStudyQueue(item.resolved.status, item.resolved.drillStats)) {
+        counts.STUDY_QUEUE += 1;
+      }
     }
     return counts;
   }, [isViewingCustomView, activeCustomSource, resolvedByCaseId]);
@@ -401,7 +477,11 @@ export function GrimoireTab({
     const result = [];
     for (const item of resolvedByCaseId.values()) {
       if (allowedIds && !allowedIds.has(item.scdbCase.id)) continue;
-      if (statusFilter !== "ALL" && item.resolved.status !== statusFilter) {
+      if (statusFilter === "STUDY_QUEUE") {
+        if (!isCaseInStudyQueue(item.resolved.status, item.resolved.drillStats)) {
+          continue;
+        }
+      } else if (statusFilter !== "ALL" && item.resolved.status !== statusFilter) {
         continue;
       }
       if (q) {
@@ -428,7 +508,11 @@ export function GrimoireTab({
     if (!isViewingCustomView) return [];
     const q = searchQuery.trim().toLowerCase();
     return activeCustomSource.filter((c) => {
-      if (statusFilter !== "ALL" && c.status !== statusFilter) return false;
+      if (statusFilter === "STUDY_QUEUE") {
+        if (!isCaseInStudyQueue(c.status, c.drillStats)) return false;
+      } else if (statusFilter !== "ALL" && c.status !== statusFilter) {
+        return false;
+      }
       if (selectedModel === CUSTOM_MODEL_ID && customPuzzleFilter !== "ALL") {
         const p = resolveCasePuzzle(c);
         const key =
@@ -623,6 +707,31 @@ export function GrimoireTab({
         ? `${activeModelMeta?.label ?? selectedModel} · Meus Customizados`
         : `${activeModelMeta?.label ?? selectedModel} · ${activeSetData?.label ?? effectiveSetId}`;
 
+  const activePurpose =
+    selectedModel === CUSTOM_MODEL_ID || effectiveSetId === CUSTOM_SET_ID
+      ? "Algoritmos pessoais criados por você, salvos de forma privada neste dispositivo."
+      : getSetPurposeDescription(
+          activeModelMeta?.id ?? selectedModel,
+          effectiveSetId,
+          activeSetData?.label
+        );
+
+  const { coreSets, advancedSets } = useMemo(() => {
+    if (!activeModelMeta || selectedModel === CUSTOM_MODEL_ID) {
+      return { coreSets: [], advancedSets: [] };
+    }
+    const core = [];
+    const advanced = [];
+    for (const s of activeModelMeta.sets) {
+      if (isAdvancedSet(activeModelMeta.id, s.id)) {
+        advanced.push(s);
+      } else {
+        core.push(s);
+      }
+    }
+    return { coreSets: core, advancedSets: advanced };
+  }, [activeModelMeta, selectedModel]);
+
   return (
     <div className="space-y-5">
       {/* 1. Reference-Style Top Dashboard Header */}
@@ -635,7 +744,7 @@ export function GrimoireTab({
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-lg font-extrabold tracking-tight text-zinc-50 sm:text-xl">
+                <h2 className="text-base font-extrabold tracking-tight text-zinc-50">
                   {activeTitle}
                 </h2>
                 <span className="rounded-full bg-zinc-800 px-2.5 py-0.5 font-mono text-xs font-bold text-amber-300">
@@ -644,16 +753,15 @@ export function GrimoireTab({
                 {manifest && !dedicatedPageMode && (
                   <Link
                     href={`/grimorio/${modelIdToSlug(selectedModel)}`}
-                    className="inline-flex items-center gap-1 rounded-full border border-sky-400/30 bg-sky-400/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-sky-300 transition hover:bg-sky-400/20"
+                    className="inline-flex min-h-11 lg:min-h-7 items-center gap-1 rounded-full border border-sky-400/30 bg-sky-400/10 px-3 lg:px-2.5 py-1 lg:py-0.5 font-mono text-xs lg:text-[11px] font-semibold text-sky-300 transition hover:bg-sky-400/20"
                   >
-                    <ExternalLink className="h-3 w-3" />
+                    <ExternalLink className="h-3.5 w-3.5 lg:h-3 lg:w-3" />
                     Página do cubo
                   </Link>
                 )}
               </div>
-              <p className="mt-0.5 text-xs text-zinc-400">
-                Catálogo SpeedCubeDB · Agrupamento visual por subgrupos com
-                progresso offline e diagramas por caso
+              <p className="mt-1 max-w-2xl text-xs leading-relaxed text-zinc-300">
+                {activePurpose}
               </p>
             </div>
           </div>
@@ -696,7 +804,7 @@ export function GrimoireTab({
                   type="button"
                   onClick={handleApplyPreset}
                   title={activePreset.description}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-400/15 px-3 py-2 text-xs font-semibold text-amber-200 transition hover:bg-amber-400/25"
+                  className="inline-flex min-h-11 lg:min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-400/15 px-3 py-2 text-xs font-semibold text-amber-200 whitespace-nowrap transition hover:bg-amber-400/25"
                 >
                   <Zap className="h-3.5 w-3.5 text-amber-400" />
                   {activePreset.label}
@@ -706,11 +814,35 @@ export function GrimoireTab({
               <button
                 type="button"
                 onClick={() => setConfirmResetOpen(true)}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-semibold text-zinc-300 transition hover:border-rose-500/40 hover:text-rose-300"
+                className="inline-flex min-h-11 lg:min-h-9 cursor-pointer items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-semibold text-zinc-300 whitespace-nowrap transition hover:border-rose-500/40 hover:text-rose-300"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 Reset
               </button>
+
+              {studyQueueCases.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTrainSet({
+                      model:
+                        selectedModel === CUSTOM_MODEL_ID
+                          ? "Custom"
+                          : activeModelMeta?.label ?? selectedModel,
+                      setId: isViewingCustomView ? "CUSTOM" : effectiveSetId,
+                      setLabel: isViewingCustomView
+                        ? "Meus Customizados (Em estudo)"
+                        : `${activeSetData?.label || effectiveSetId} (Em estudo)`,
+                      subgroup: selectedCategory ?? undefined,
+                      cases: studyQueueCases,
+                    });
+                  }}
+                  className="inline-flex min-h-11 lg:min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-3.5 py-2 text-xs font-bold text-emerald-200 whitespace-nowrap transition hover:bg-emerald-500/25"
+                >
+                  <Play className="h-3.5 w-3.5 fill-current" />
+                  Revisar casos em estudo ({studyQueueCases.length})
+                </button>
+              )}
 
               {((!isViewingCustomView && filteredScdbItems.length > 0) ||
                 (isViewingCustomView && filteredCustomCases.length > 0)) && (
@@ -733,14 +865,25 @@ export function GrimoireTab({
                         setId: effectiveSetId,
                         setLabel: activeSetData?.label || effectiveSetId,
                         subgroup: selectedCategory ?? undefined,
-                        cases: filteredScdbItems.map((i) => i.scdbCase),
+                        cases: filteredScdbItems.map((i) => ({
+                          ...i.scdbCase,
+                          standardAlg:
+                            i.resolved.selectedAlg || i.scdbCase.standardAlg,
+                        })),
                       });
                     }
                   }}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3 py-2 text-xs font-bold text-emerald-200 transition hover:bg-emerald-500/25"
+                  className={`inline-flex min-h-11 lg:min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold whitespace-nowrap transition ${
+                    studyQueueCases.length > 0
+                      ? "border-zinc-700 bg-zinc-900 text-zinc-200 hover:border-zinc-600 hover:text-white"
+                      : "border-emerald-400/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25"
+                  }`}
                 >
                   <Play className="h-3.5 w-3.5 fill-current" />
-                  Treinar (
+                  {selectedCategory || statusFilter !== "ALL" || searchQuery.trim()
+                    ? "Treinar filtro"
+                    : "Treinar conjunto"}{" "}
+                  (
                   {isViewingCustomView
                     ? filteredCustomCases.length
                     : filteredScdbItems.length}
@@ -751,7 +894,7 @@ export function GrimoireTab({
               <button
                 type="button"
                 onClick={() => onOpenNewAlgModal(getSuggestedNewAlgPuzzle())}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-bold text-zinc-950 shadow-sm transition hover:bg-amber-300"
+                className="inline-flex min-h-11 lg:min-h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-bold text-zinc-950 whitespace-nowrap shadow-sm transition hover:bg-amber-300"
               >
                 <Plus className="h-4 w-4" />
                 Novo Algoritmo
@@ -770,7 +913,7 @@ export function GrimoireTab({
                 <Link
                   key={m.id}
                   href={`/grimorio/${slug}`}
-                  className={`rounded-xl border px-3 py-1.5 text-xs font-bold tabular-nums transition ${
+                  className={`inline-flex min-h-11 lg:min-h-8 items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold tabular-nums transition ${
                     active
                       ? "border-amber-400 bg-amber-400 text-zinc-950 shadow-sm"
                       : "border-zinc-800 bg-zinc-900/70 text-zinc-300 hover:border-zinc-700 hover:text-white"
@@ -788,7 +931,7 @@ export function GrimoireTab({
                 key={m.id}
                 type="button"
                 onClick={() => handleModelSwitch(m.id)}
-                className={`cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-bold tabular-nums transition ${
+                className={`inline-flex min-h-11 lg:min-h-8 cursor-pointer items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold tabular-nums transition ${
                   active
                     ? "border-amber-400 bg-amber-400 text-zinc-950 shadow-sm"
                     : "border-zinc-800 bg-zinc-900/70 text-zinc-300 hover:border-zinc-700 hover:text-white"
@@ -805,10 +948,10 @@ export function GrimoireTab({
           {dedicatedPageMode ? (
             <Link
               href="/grimorio/custom"
-              className={`rounded-xl border px-3 py-1.5 text-xs font-bold tabular-nums transition ${
+              className={`inline-flex min-h-11 lg:min-h-8 items-center rounded-xl border px-3 py-1.5 text-xs font-bold tabular-nums transition ${
                 selectedModel === CUSTOM_MODEL_ID
-                  ? "border-violet-400 bg-violet-500 text-white shadow-sm"
-                  : "border-zinc-800 bg-zinc-900/70 text-violet-300 hover:border-violet-500/40"
+                  ? "border-sky-400 bg-sky-500 text-zinc-950 shadow-sm"
+                  : "border-zinc-800 bg-zinc-900/70 text-sky-300 hover:border-sky-500/40"
               }`}
             >
               Meus Customizados ({customCases.length})
@@ -817,10 +960,10 @@ export function GrimoireTab({
             <button
               type="button"
               onClick={() => handleModelSwitch(CUSTOM_MODEL_ID)}
-              className={`cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-bold tabular-nums transition ${
+              className={`inline-flex min-h-11 lg:min-h-8 cursor-pointer items-center rounded-xl border px-3 py-1.5 text-xs font-bold tabular-nums transition ${
                 selectedModel === CUSTOM_MODEL_ID
-                  ? "border-violet-400 bg-violet-500 text-white shadow-sm"
-                  : "border-zinc-800 bg-zinc-900/70 text-violet-300 hover:border-violet-500/40"
+                  ? "border-sky-400 bg-sky-500 text-zinc-950 shadow-sm"
+                  : "border-zinc-800 bg-zinc-900/70 text-sky-300 hover:border-sky-500/40"
               }`}
             >
               Meus Customizados ({customCases.length})
@@ -828,41 +971,110 @@ export function GrimoireTab({
           )}
         </div>
 
-        {/* Set Pills for Active Model */}
+        {/* Set Pills for Active Model (Progressive Disclosure for 3x3) */}
         {activeModelMeta && selectedModel !== CUSTOM_MODEL_ID && (
-          <div className="mt-3 flex flex-wrap gap-1.5 border-t border-zinc-800/80 pt-3">
-            {activeModelMeta.sets.map((s) => {
-              const active = effectiveSetId === s.id;
-              return (
+          <div className="mt-3 space-y-2 border-t border-zinc-800/80 pt-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {coreSets.map((s) => {
+                const active = effectiveSetId === s.id;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => handleSetSwitch(s.id)}
+                    className={`min-h-11 lg:min-h-8 cursor-pointer rounded-lg border px-3 py-1.5 font-mono text-xs font-semibold tabular-nums whitespace-nowrap transition ${
+                      active
+                        ? "border-sky-400/70 bg-sky-400/15 text-sky-200"
+                        : "border-zinc-800 bg-zinc-900/50 text-zinc-300 hover:border-zinc-700 hover:text-white"
+                    }`}
+                  >
+                    {s.label}{" "}
+                    <span className="text-zinc-500">({s.caseCount})</span>
+                  </button>
+                );
+              })}
+
+              {selectedModel === "3x3" && onOpenF2lTab && (
                 <button
-                  key={s.id}
                   type="button"
-                  onClick={() => handleSetSwitch(s.id)}
-                  className={`cursor-pointer rounded-lg border px-2.5 py-1 font-mono text-[11px] font-semibold tabular-nums transition ${
-                    active
-                      ? "border-sky-400/70 bg-sky-400/15 text-sky-200"
-                      : "border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+                  onClick={onOpenF2lTab}
+                  title="Abrir a aba F2L (41) com os 4 slots (FR, FL, BR, BL)"
+                  className="inline-flex min-h-11 lg:min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-amber-400/35 bg-amber-400/10 px-2.5 py-1.5 text-xs font-semibold text-amber-200 whitespace-nowrap transition hover:bg-amber-400/20"
+                >
+                  <Boxes className="h-3.5 w-3.5 text-amber-400" />
+                  Abrir F2L 4 Slots →
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => handleSetSwitch(CUSTOM_SET_ID)}
+                className={`min-h-11 lg:min-h-8 cursor-pointer rounded-lg border px-2.5 py-1.5 font-mono text-xs font-semibold tabular-nums whitespace-nowrap transition ${
+                  effectiveSetId === CUSTOM_SET_ID
+                    ? "border-sky-400/80 bg-sky-500/20 text-sky-100"
+                    : "border-zinc-800 bg-zinc-900/50 text-zinc-300 hover:border-sky-500/40 hover:text-sky-200"
+                }`}
+              >
+                Meus Customizados{" "}
+                <span className="text-zinc-500">
+                  ({(customCasesByModel.get(activeModelMeta.id) ?? []).length})
+                </span>
+              </button>
+
+              {advancedSets.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAdvancedSets((v) => !v)}
+                  aria-expanded={showAdvancedSets}
+                  className={`inline-flex min-h-11 lg:min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
+                    showAdvancedSets || isAdvancedSet(activeModelMeta.id, effectiveSetId)
+                      ? "border-zinc-600 bg-zinc-800 text-zinc-100"
+                      : "border-dashed border-zinc-700 bg-zinc-950 text-zinc-400 hover:border-zinc-500 hover:text-zinc-200"
                   }`}
                 >
-                  {s.label}{" "}
-                  <span className="text-zinc-500">({s.caseCount})</span>
+                  {showAdvancedSets ? (
+                    <>
+                      <ChevronUp className="h-3.5 w-3.5" />
+                      Ocultar Avançados
+                    </>
+                  ) : (
+                    <>
+                      <ChevronDown className="h-3.5 w-3.5" />
+                      + Conjuntos Avançados ({advancedSets.length})
+                    </>
+                  )}
                 </button>
-              );
-            })}
-            <button
-              type="button"
-              onClick={() => handleSetSwitch(CUSTOM_SET_ID)}
-              className={`cursor-pointer rounded-lg border px-2.5 py-1 font-mono text-[11px] font-semibold tabular-nums transition ${
-                effectiveSetId === CUSTOM_SET_ID
-                  ? "border-violet-400/80 bg-violet-500/20 text-violet-100"
-                  : "border-zinc-800 bg-zinc-900/50 text-violet-300 hover:border-violet-500/40 hover:text-violet-200"
-              }`}
-            >
-              Meus Customizados{" "}
-              <span className="text-violet-300/70">
-                ({(customCasesByModel.get(activeModelMeta.id) ?? []).length})
-              </span>
-            </button>
+              )}
+            </div>
+
+            {advancedSets.length > 0 && showAdvancedSets && (
+              <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/70 p-2.5">
+                <p className="mb-2 text-[11px] font-medium text-zinc-400">
+                  Conjuntos opcionais para quem já domina F2L, OLL e PLL:
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {advancedSets.map((s) => {
+                    const active = effectiveSetId === s.id;
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => handleSetSwitch(s.id)}
+                        title={getSetPurposeDescription(activeModelMeta.id, s.id, s.label)}
+                        className={`cursor-pointer rounded-lg border px-2.5 py-1 font-mono text-[11px] font-semibold tabular-nums transition ${
+                          active
+                            ? "border-sky-400/70 bg-sky-400/15 text-sky-200"
+                            : "border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+                        }`}
+                      >
+                        {s.label}{" "}
+                        <span className="text-zinc-500">({s.caseCount})</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -902,7 +1114,7 @@ export function GrimoireTab({
                     onClick={() =>
                       setSelectedCategory(isSelected ? null : cat.id)
                     }
-                    className={`flex cursor-pointer flex-col justify-between rounded-xl border px-2.5 py-1.5 text-left text-xs transition ${
+                    className={`flex min-h-11 cursor-pointer flex-col justify-between rounded-xl border px-2.5 py-2 lg:py-1.5 text-left text-xs transition ${
                       isSelected
                         ? "border-amber-400 bg-amber-400 text-zinc-950 shadow-sm"
                         : isComplete
@@ -940,9 +1152,9 @@ export function GrimoireTab({
       </section>
 
       {/* 2. Search & Status Filter Toolbar */}
-      <section className="flex flex-col items-stretch justify-between gap-3 rounded-2xl border border-zinc-800/80 bg-zinc-950/80 p-3.5 sm:p-4 md:flex-row md:items-center">
+      <section className="flex flex-col items-stretch justify-between gap-3 rounded-2xl border border-zinc-800/80 bg-zinc-950/80 p-3.5 sm:p-4 lg:flex-row lg:items-center">
         {/* Search Input */}
-        <div className="relative max-w-md flex-1">
+        <div className="relative flex-1 lg:max-w-md">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
           <input
             type="text"
@@ -952,7 +1164,7 @@ export function GrimoireTab({
               setVisibleLimit(PAGE_SIZE);
             }}
             placeholder="Buscar conjunto, caso, subgrupo ou movimento (R U R')..."
-            className="w-full rounded-xl border border-zinc-800 bg-zinc-900 py-2 pl-10 pr-9 text-xs text-zinc-100 placeholder-zinc-500 focus:border-amber-400 focus:outline-none sm:text-sm"
+            className="min-h-11 lg:min-h-9 w-full rounded-xl border border-zinc-800 bg-zinc-900 py-2 pl-10 pr-9 text-base lg:text-sm text-zinc-100 placeholder-zinc-500 focus:border-amber-400 focus:outline-none"
           />
           {searchQuery && (
             <button
@@ -994,6 +1206,17 @@ export function GrimoireTab({
             {(
               [
                 { key: "ALL" as const, label: "Todos" },
+                ...(studyQueueCases.length > 0
+                  ? [
+                      {
+                        key: "STUDY_QUEUE" as const,
+                        label:
+                          overdueCount > 0
+                            ? `Revisar (${studyQueueCases.length})`
+                            : `Em estudo (${studyQueueCases.length})`,
+                      },
+                    ]
+                  : []),
                 { key: "dominado" as const, label: "Dominado" },
                 { key: "revisando" as const, label: "Revisando" },
                 { key: "aprendendo" as const, label: "Aprendendo" },
@@ -1009,7 +1232,7 @@ export function GrimoireTab({
                     setStatusFilter(key);
                     setVisibleLimit(PAGE_SIZE);
                   }}
-                  className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                  className={`min-h-11 lg:min-h-8 cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition ${
                     active
                       ? "bg-amber-400 text-zinc-950 shadow-sm"
                       : "text-zinc-400 hover:text-zinc-100"
@@ -1025,7 +1248,7 @@ export function GrimoireTab({
             <button
               type="button"
               onClick={() => setFlatView((v) => !v)}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+              className={`inline-flex min-h-11 lg:min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold whitespace-nowrap transition ${
                 flatView
                   ? "border-amber-400/60 bg-amber-400/15 text-amber-200"
                   : "border-zinc-800 bg-zinc-900 text-zinc-200 hover:border-zinc-700"
@@ -1092,6 +1315,10 @@ export function GrimoireTab({
                 casePuzzle,
                 cfopCase.customPuzzleName
               );
+              const reviewSignal = getCaseReviewSignal(
+                cfopCase.status,
+                cfopCase.drillStats
+              );
               return (
                 <article
                   key={cfopCase.id}
@@ -1109,9 +1336,20 @@ export function GrimoireTab({
                           <span className="rounded-md border border-sky-400/35 bg-sky-500/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-sky-200">
                             {casePuzzleShort}
                           </span>
-                          <span className="rounded-md border border-violet-400/35 bg-violet-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-violet-300">
+                          <span className="rounded-md border border-amber-400/35 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-200">
                             {cfopCase.stage}
                           </span>
+                          {reviewSignal.needsReview && reviewSignal.label && (
+                            <span
+                              className={`rounded-md border px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap ${
+                                reviewSignal.reason === "fail_streak"
+                                  ? "border-rose-400/40 bg-rose-500/15 text-rose-200"
+                                  : "border-amber-400/40 bg-amber-500/15 text-amber-200"
+                              }`}
+                            >
+                              {reviewSignal.label}
+                            </span>
+                          )}
                         </div>
                         {cfopCase.drillStats.attempts > 0 && (
                           <span className="inline-flex items-center gap-1 rounded-md border border-zinc-800 bg-zinc-900 px-2 py-0.5 font-mono text-[11px] text-zinc-400">
@@ -1180,6 +1418,7 @@ export function GrimoireTab({
                 key={grp.id}
                 group={grp}
                 getStatus={getScdbStatus}
+                getReviewNeeded={getScdbReviewNeeded}
                 onOpenGroup={(g) => setActiveGroupId(g.id)}
                 onToggleGroupLearned={handleToggleGroupLearned}
               />

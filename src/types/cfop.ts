@@ -38,6 +38,9 @@ export interface DrillStats {
   attempts: number;
   bestMs: number | null;
   avgMs: number | null;
+  lastPracticedAt?: string;
+  cleanStreak?: number;
+  failStreak?: number;
 }
 
 export interface CustomVariant {
@@ -387,6 +390,7 @@ export interface GrimoireDrillTarget {
   setId: string;
   setLabel: string;
   subgroup?: string;
+  f2lSlot?: F2lSlot;
   cases: ScdbCase[];
 }
 

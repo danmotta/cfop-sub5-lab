@@ -82,8 +82,8 @@ export function StatusPills({
               e.stopPropagation();
               onChange(status);
             }}
-            className={`cursor-pointer rounded-full border transition-all font-medium ${
-              compact ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs"
+            className={`inline-flex min-h-11 lg:min-h-7 cursor-pointer items-center rounded-full border transition-all font-medium ${
+              compact ? "px-2.5 py-1 lg:px-2 lg:py-0.5 text-[11px]" : "px-3 py-1.5 lg:px-2.5 lg:py-1 text-xs"
             } ${
               isActive
                 ? cfg.activeClass

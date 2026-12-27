@@ -44,6 +44,7 @@ export function GrimoireModelPageClient({
 
   const {
     cases,
+    f2lCases,
     scdbOverrides,
     hydrated,
     updateCase,
@@ -112,7 +113,7 @@ export function GrimoireModelPageClient({
             <div className="hidden items-center gap-2 sm:flex">
               <BookOpen className="h-4 w-4 text-amber-400" />
               <span className="text-sm font-bold text-zinc-100">
-                {APP_NAME} · Grimório
+                {APP_NAME} · Algoritmos
               </span>
               <span className="rounded border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-300">
                 {APP_VERSION}
@@ -132,12 +133,13 @@ export function GrimoireModelPageClient({
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         {!hydrated ? (
           <div className="rounded-2xl border border-zinc-800/80 bg-zinc-950/60 py-16 text-center text-xs text-zinc-400">
-            Carregando Grimório offline...
+            Carregando algoritmos offline...
           </div>
         ) : (
           <GrimoireTab
             key={modelId}
             cases={cases}
+            f2lCases={f2lCases}
             scdbOverrides={scdbOverrides}
             initialModel={modelId}
             initialSetId={modelId === "Megaminx" ? "MegaminxPLL" : undefined}
@@ -166,7 +168,7 @@ export function GrimoireModelPageClient({
           onClose={() => setNewAlgModalOpen(false)}
           onCreate={(input) => {
             const created = addCustomCase(input);
-            showToast(`${created.code} adicionado ao Grimório!`);
+            showToast(`${created.code} adicionado em Algoritmos!`);
           }}
         />
       )}

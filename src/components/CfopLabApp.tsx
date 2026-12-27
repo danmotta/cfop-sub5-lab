@@ -98,6 +98,7 @@ export function CfopLabApp() {
     setActiveF2lSlot,
     updateF2lCase,
     setF2lCaseStatus,
+    recordF2lCaseAttempt,
     setF2lSlotAlg,
     addF2lVariant,
     deleteF2lVariant,
@@ -285,6 +286,20 @@ export function CfopLabApp() {
     setActiveTab("session");
   };
 
+  const handleTrainSet = useCallback(
+    (target: GrimoireDrillTarget) => {
+      setGrimoireDrillTarget(target);
+      setActiveTab("session");
+      showToast(
+        "ok",
+        `Treino iniciado: ${target.setLabel} (${target.cases.length} ${
+          target.cases.length === 1 ? "caso" : "casos"
+        })`
+      );
+    },
+    [showToast]
+  );
+
   return (
     <div className="min-h-screen bg-[#09090b] text-zinc-100">
       {/* Top Sticky Header — synced container keyline with <main> (zero edge drift) */}
@@ -386,7 +401,7 @@ export function CfopLabApp() {
                 },
                 {
                   id: "grimoire" as const,
-                  label: "Grimório (SpeedCubeDB)",
+                  label: "Algoritmos",
                   icon: BookOpen,
                 },
                 {
@@ -483,6 +498,7 @@ export function CfopLabApp() {
             {activeTab === "grimoire" && (
               <GrimoireTab
                 cases={cases}
+                f2lCases={f2lCases}
                 scdbOverrides={scdbOverrides}
                 onSetStatus={setCaseStatus}
                 onSetScdbStatus={(caseId, status, legacyId) =>
@@ -496,14 +512,8 @@ export function CfopLabApp() {
                   setNewAlgInitialPuzzle(puzzle ?? "3x3");
                   setNewAlgModalOpen(true);
                 }}
-                onTrainSet={(target) => {
-                  setGrimoireDrillTarget(target);
-                  setActiveTab("session");
-                  showToast(
-                    "ok",
-                    `Conjunto ${target.model}/${target.setLabel} pronto para treinar!`
-                  );
-                }}
+                onOpenF2lTab={() => setActiveTab("f2l")}
+                onTrainSet={handleTrainSet}
               />
             )}
 
@@ -514,6 +524,7 @@ export function CfopLabApp() {
                 onChangeSlot={setActiveF2lSlot}
                 onSetStatus={setF2lCaseStatus}
                 onSelectCase={(c) => setF2lDrawerCaseId(c.id)}
+                onTrainSet={handleTrainSet}
               />
             )}
 
@@ -521,6 +532,7 @@ export function CfopLabApp() {
               <SessionTab
                 cases={cases}
                 f2lCases={f2lCases}
+                activeF2lSlot={grimoireDrillTarget?.f2lSlot ?? activeF2lSlot}
                 sessions={sessions}
                 timerSessions={timerSessions}
                 customReconstructions={customReconstructions}
@@ -534,7 +546,12 @@ export function CfopLabApp() {
                 initialCategory={recommendedCategory}
                 grimoireDrillTarget={grimoireDrillTarget}
                 onSetCaseStatus={setCaseStatus}
+                onSetScdbStatus={(caseId, status, legacyId) =>
+                  updateScdbCaseOverride(caseId, { status }, legacyId)
+                }
+                onSetF2lCaseStatus={setF2lCaseStatus}
                 onRecordCaseAttempt={recordCaseAttempt}
+                onRecordF2lAttempt={recordF2lCaseAttempt}
                 onRecordScdbAttempt={recordScdbCaseAttempt}
                 onSaveSession={(sess) => {
                   saveSession(sess);
@@ -583,7 +600,7 @@ export function CfopLabApp() {
           onClose={() => setNewAlgModalOpen(false)}
           onCreate={(input) => {
             const created = addCustomCase(input);
-            showToast("ok", `${created.code} adicionado ao Grimório!`);
+            showToast("ok", `${created.code} adicionado em Algoritmos!`);
           }}
         />
       )}

@@ -458,6 +458,7 @@ export function useLabStore() {
     setActiveF2lSlot: catalog.setActiveF2lSlot,
     updateF2lCase: catalog.updateF2lCase,
     setF2lCaseStatus: catalog.setF2lCaseStatus,
+    recordF2lCaseAttempt: catalog.recordF2lCaseAttempt,
     setF2lSlotAlg: catalog.setF2lSlotAlg,
     addF2lVariant: catalog.addF2lVariant,
     deleteF2lVariant: catalog.deleteF2lVariant,
