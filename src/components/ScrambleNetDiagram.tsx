@@ -397,13 +397,22 @@ function SkewbSvg({
 function ClockSvg({
   scramble,
   widthPx,
-  remap,
+  clockColors,
 }: {
   scramble: string;
   widthPx: number;
-  remap: ColorRemap;
+  clockColors: string[];
 }) {
   const { front, back } = useMemo(() => simulateClock(scramble), [scramble]);
+  const [
+    frontBg = "#0f3d7a",
+    backBg = "#1e293b",
+    handFront = "#f8fafc",
+    handBack = "#f8fafc",
+    twelveHand = "#facc15",
+    axisColor = "#facc15",
+    markerColor = "#ef4444",
+  ] = clockColors;
 
   const renderFace = (
     cx: number,
@@ -411,7 +420,8 @@ function ClockSvg({
     dials: number[],
     title: string,
     bg: string,
-    dialBg: string
+    dialBg: string,
+    handColor: string
   ) => (
     <g>
       <circle cx={cx} cy={cy} r="58" fill={bg} stroke="#3f3f46" strokeWidth="2" />
@@ -438,17 +448,17 @@ function ClockSvg({
         return (
           <g key={idx}>
             <circle cx={dx} cy={dy} r="13.5" fill={dialBg} stroke="#09090b" strokeWidth="1.5" />
-            <circle cx={dx} cy={dy - 10.5} r="1.6" fill={remap("#EF4444")} />
+            <circle cx={dx} cy={dy - 10.5} r="1.6" fill={markerColor} />
             <line
               x1={dx}
               y1={dy}
               x2={hx}
               y2={hy}
-              stroke={isTwelve ? remap("#FACC15") : remap("#F8FAFC")}
+              stroke={isTwelve ? twelveHand : handColor}
               strokeWidth="2.4"
               strokeLinecap="round"
             />
-            <circle cx={dx} cy={dy} r="2.3" fill={remap("#FACC15")} />
+            <circle cx={dx} cy={dy} r="2.3" fill={axisColor} />
           </g>
         );
       })}
@@ -464,8 +474,8 @@ function ClockSvg({
       className="h-auto select-none"
     >
       <rect x="1" y="1" width="278" height="163" rx="14" fill="#070709" stroke="#27272a" strokeWidth="1.5" />
-      {renderFace(74, 72, front, "FRENTE", remap("#0f3d7a"), remap("#1e293b"))}
-      {renderFace(206, 72, back, "VERSO", remap("#1e293b"), remap("#0f3d7a"))}
+      {renderFace(74, 72, front, "FRENTE", frontBg, backBg, handFront)}
+      {renderFace(206, 72, back, "VERSO", backBg, frontBg, handBack)}
     </svg>
   );
 }
@@ -852,7 +862,11 @@ export const ScrambleNetDiagram = React.memo(function ScrambleNetDiagram({
         <SkewbSvg scramble={scramble} widthPx={widthPx} remap={remap} />
       )}
       {puzzle === "clock" && (
-        <ClockSvg scramble={scramble} widthPx={widthPx} remap={remap} />
+        <ClockSvg
+          scramble={scramble}
+          widthPx={widthPx}
+          clockColors={colorScheme.clock}
+        />
       )}
       {puzzle === "sq1" && (
         <Square1Svg scramble={scramble} widthPx={widthPx} remap={remap} />

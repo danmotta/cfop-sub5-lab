@@ -101,12 +101,15 @@ export const SCRAMBLE_COLOR_PUZZLES: ScrambleColorPuzzleMeta[] = [
   {
     id: "clock",
     label: "Clock",
-    description: "Faces, mostradores e ponteiros.",
+    description:
+      "Faces, ponteiros independentes (frente, verso e 12h), eixo central e marcador.",
     slots: [
       { key: "front", label: "Face frontal", base: "#0f3d7a" },
       { key: "back", label: "Face traseira", base: "#1e293b" },
-      { key: "hand", label: "Ponteiros", base: "#F8FAFC" },
-      { key: "twelve", label: "Ponteiro em 12h / eixo", base: "#FACC15" },
+      { key: "handFront", label: "Ponteiros · Frente", base: "#F8FAFC" },
+      { key: "handBack", label: "Ponteiros · Verso", base: "#F8FAFC" },
+      { key: "twelve", label: "Ponteiro em 12h", base: "#FACC15" },
+      { key: "axis", label: "Eixo central", base: "#FACC15" },
       { key: "marker", label: "Marcador de 12h", base: "#EF4444" },
     ],
   },
@@ -166,7 +169,15 @@ export const SCRAMBLE_COLOR_PRESETS: ScrambleColorPreset[] = [
         "#ffffff", "#008800", "#ff0000", "#ffffbb", "#88ddff", "#8800ff",
         "#999999", "#0000ff", "#ff8800", "#00ff00", "#ff88ff", "#ffff00",
       ],
-      clock: ["#3375b2", "#55ccff", "#ffffff", "#ffff00", "#ff0000"],
+      clock: [
+        "#3375b2",
+        "#55ccff",
+        "#ffffff",
+        "#ffffff",
+        "#ffff00",
+        "#ffff00",
+        "#ff0000",
+      ],
     },
   },
   {
@@ -223,8 +234,16 @@ function sanitizeScheme(raw: unknown): ScrambleColorScheme {
   const obj = raw as Record<string, unknown>;
   for (const meta of SCRAMBLE_COLOR_PUZZLES) {
     const arr = obj[meta.id];
-    if (!Array.isArray(arr) || arr.length !== meta.slots.length) continue;
-    const cleaned = arr.map((c) => (typeof c === "string" ? normalizeHex(c) : null));
+    if (!Array.isArray(arr)) continue;
+    // Migra esquemas antigos de Clock (5 cores) para o novo formato (7 cores).
+    const source =
+      meta.id === "clock" && arr.length === 5
+        ? [arr[0], arr[1], arr[2], arr[2], arr[3], arr[3], arr[4]]
+        : arr;
+    if (source.length !== meta.slots.length) continue;
+    const cleaned = source.map((c) =>
+      typeof c === "string" ? normalizeHex(c) : null
+    );
     if (cleaned.every((c): c is string => Boolean(c))) {
       def[meta.id] = cleaned as string[];
     }
