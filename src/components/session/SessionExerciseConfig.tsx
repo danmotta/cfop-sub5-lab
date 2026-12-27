@@ -1,8 +1,16 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import dynamic from "next/dynamic";
-import { BookOpen, HelpCircle, Play, Zap } from "lucide-react";
+import {
+  BookOpen,
+  ChevronDown,
+  ChevronUp,
+  HelpCircle,
+  Play,
+  SlidersHorizontal,
+  Zap,
+} from "lucide-react";
 import type {
   DailyPrescription,
   DailyPrescriptionBlock,
@@ -63,6 +71,7 @@ interface SessionExerciseConfigProps {
   onStartSession: () => void;
   onTrainGrimoireNow: () => void;
   dailyPrescription: DailyPrescription;
+  completedDailyBlockIds?: string[];
   onLaunchPrescriptionBlock: (block: DailyPrescriptionBlock) => void;
   onOpenMethodGuide: () => void;
   onOpenTutorial?: () => void;
@@ -96,14 +105,20 @@ export const SessionExerciseConfig = React.memo(function SessionExerciseConfig({
   onStartSession,
   onTrainGrimoireNow,
   dailyPrescription,
+  completedDailyBlockIds = [],
   onLaunchPrescriptionBlock,
   onOpenMethodGuide,
   onOpenTutorial,
 }: SessionExerciseConfigProps) {
+  const [catalogExpanded, setCatalogExpanded] = useState(
+    Boolean(grimoireDrillTarget && grimoireDrillTarget.cases.length > 0)
+  );
+
   return (
     <div className="space-y-5">
       <DailyPrescriptionCard
         prescription={dailyPrescription}
+        completedBlockIds={completedDailyBlockIds}
         onLaunchBlock={onLaunchPrescriptionBlock}
         onOpenMethodGuide={onOpenMethodGuide}
       />
@@ -147,56 +162,76 @@ export const SessionExerciseConfig = React.memo(function SessionExerciseConfig({
         </div>
       )}
 
-      {/* Mode Pills inside Exercises */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onChangeExerciseGroup("spec")}
-            className={`cursor-pointer rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
-              exerciseGroup === "spec"
-                ? "border-amber-400 bg-amber-400/15 text-amber-200"
-                : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200"
-            }`}
-          >
-            Protocolos Sub-10→Sub-5 (M1–M4 · C1–C3 · I1–I2)
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeExerciseGroup("f1_lab")}
-            className={`cursor-pointer rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
-              exerciseGroup === "f1_lab"
-                ? "border-violet-400 bg-violet-500/15 text-violet-200"
-                : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200"
-            }`}
-          >
-            F1 · Laboratório F2L &lt;6 Movs (Combinatório)
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeExerciseGroup("classic")}
-            className={`cursor-pointer rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
-              exerciseGroup === "classic"
-                ? "border-sky-400 bg-sky-400/15 text-sky-200"
-                : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200"
-            }`}
-          >
-            Modos Clássicos &amp; Grimório
-          </button>
-        </div>
+      {/* Collapsible Full Exercise Catalog */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-zinc-800/80 bg-zinc-950/60 px-4 py-3">
+        <button
+          type="button"
+          onClick={() => setCatalogExpanded((v) => !v)}
+          aria-expanded={catalogExpanded}
+          className="flex min-h-11 lg:min-h-9 flex-1 cursor-pointer items-center gap-2 text-left text-xs font-bold text-zinc-200 transition hover:text-amber-300"
+        >
+          <SlidersHorizontal className="h-4 w-4 shrink-0 text-amber-400" />
+          <span>
+            Explorar todos os exercícios e modos (opcional)
+          </span>
+          {catalogExpanded ? (
+            <ChevronUp className="h-4 w-4 shrink-0 text-zinc-400" />
+          ) : (
+            <ChevronDown className="h-4 w-4 shrink-0 text-zinc-400" />
+          )}
+        </button>
         {onOpenTutorial && (
           <button
             type="button"
             onClick={onOpenTutorial}
-            aria-label="Tutorial do módulo Exercícios"
-            title="Como usar os Exercícios Guiados"
-            className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900 px-2.5 py-2 text-xs font-semibold text-zinc-300 transition hover:border-amber-400/50 hover:text-amber-300"
+            aria-label="Guia do módulo Treino Guiado"
+            title="Como usar os exercícios"
+            className="inline-flex min-h-11 lg:min-h-9 cursor-pointer items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-semibold text-zinc-300 transition hover:border-amber-400/50 hover:text-amber-300"
           >
             <HelpCircle className="h-3.5 w-3.5" />
-            <span>?</span>
+            <span>Ajuda</span>
           </button>
         )}
       </div>
+
+      {catalogExpanded && (
+        <>
+          {/* Mode Pills inside Exercises */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onChangeExerciseGroup("spec")}
+              className={`min-h-11 lg:min-h-9 cursor-pointer rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                exerciseGroup === "spec"
+                  ? "border-amber-400 bg-amber-400/15 text-amber-200"
+                  : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              Habilidades (Dedos · Olhar · Inspeção)
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeExerciseGroup("f1_lab")}
+              className={`min-h-11 lg:min-h-9 cursor-pointer rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                exerciseGroup === "f1_lab"
+                  ? "border-violet-400 bg-violet-500/15 text-violet-200"
+                  : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              Eficiência F2L (&lt;6 movs)
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeExerciseGroup("classic")}
+              className={`min-h-11 lg:min-h-9 cursor-pointer rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                exerciseGroup === "classic"
+                  ? "border-sky-400 bg-sky-400/15 text-sky-200"
+                  : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              Modos Clássicos &amp; Grimório
+            </button>
+          </div>
 
       {exerciseGroup === "f1_lab" ? (
         <F2lCombinatorialLab />
@@ -570,6 +605,8 @@ export const SessionExerciseConfig = React.memo(function SessionExerciseConfig({
             </button>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );
