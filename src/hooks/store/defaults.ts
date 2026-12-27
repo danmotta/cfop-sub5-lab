@@ -11,6 +11,7 @@ import type {
   F2lSlot,
   F2lVariant,
   MetronomeSettings,
+  SavedUserReconstruction,
   ScdbCaseOverride,
   ScdbVisual,
   SideBars,
@@ -27,16 +28,17 @@ export const IDB_TIMER_KEY = "timer_state_v1";
 
 export const DEFAULT_TRAINING_CURRICULUM: TrainingCurriculumState = {
   activeWeek: 1,
-  targetProfile: "sub7",
+  targetProfile: "sub20",
   styleTrack: "hybrid",
+  levelConfigured: false,
   splits: {
-    totalMs: 9500,
-    crossMs: 1140,
-    f2lPair1Ms: 1150,
-    f2lPairs234Ms: 3600,
-    ollMs: 1710,
-    pllMs: 1900,
-    estimatedStm: 58,
+    totalMs: 18500,
+    crossMs: 2200,
+    f2lPair1Ms: 2400,
+    f2lPairs234Ms: 7200,
+    ollMs: 3200,
+    pllMs: 3500,
+    estimatedStm: 66,
   },
   completedBlocks: {},
 };
@@ -62,6 +64,7 @@ export interface CatalogPersistedState {
   trainingCurriculum?: TrainingCurriculumState;
   twoSidedPllStats?: Record<string, TwoSidedPllCaseStat>;
   metronomeSettings?: MetronomeSettings;
+  customReconstructions?: SavedUserReconstruction[];
 }
 
 export interface TimerPersistedState {
@@ -82,6 +85,7 @@ export interface PersistedState {
   trainingCurriculum?: TrainingCurriculumState;
   twoSidedPllStats?: Record<string, TwoSidedPllCaseStat>;
   metronomeSettings?: MetronomeSettings;
+  customReconstructions?: SavedUserReconstruction[];
 }
 
 export interface NewCustomCaseInput {

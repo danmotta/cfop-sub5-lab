@@ -12,7 +12,8 @@ import type {
 
 export interface DailyPrescriptionBlock {
   id: string;
-  role: "1. Aquecimento" | "2. Seu Maior Gargalo" | "3. Foco da Semana";
+  stepNumber: 1 | 2 | 3;
+  role: "Passo 1 · Aquecimento" | "Passo 2 · Ponto Principal" | "Passo 3 · Foco da Semana";
   title: string;
   reason: string;
   durationMinutes: 5 | 8 | 10;
@@ -24,6 +25,7 @@ export interface DailyPrescriptionBlock {
     subTab: SessionSubTab;
     category?: DrillCategory;
     exerciseGroup?: "spec" | "classic" | "f1_lab";
+    startImmediately?: boolean;
   };
 }
 
@@ -31,6 +33,7 @@ export interface DailyPrescription {
   profileLabel: string;
   styleLabel: string;
   activeWeek: 1 | 2 | 3;
+  hasMeasuredSplits: boolean;
   bottleneckLabel: string;
   bottleneckDetail: string;
   recommendedBpm: number;
@@ -41,15 +44,18 @@ function getRecommendedBpm(
   profile: TrainingCurriculumState["targetProfile"],
   week: 1 | 2 | 3
 ): number {
-  if (week === 1) {
-    return profile === "sub5" ? 150 : 105;
-  }
-  if (week === 2) {
-    if (profile === "sub5") return 225;
-    if (profile === "sub7") return 165;
-    return 120;
-  }
-  return profile === "sub5" ? 210 : 165;
+  const baseByProfile: Record<TrainingCurriculumState["targetProfile"], number> = {
+    sub30: 75,
+    sub20: 90,
+    sub15: 105,
+    sub10: 120,
+    sub7: 150,
+    sub5: 195,
+  };
+  const base = baseByProfile[profile] ?? 105;
+  if (week === 2) return Math.min(225, base + 15);
+  if (week === 3) return Math.min(225, base + 10);
+  return base;
 }
 
 function computeTwoSidedPllMastery(
@@ -61,7 +67,7 @@ function computeTwoSidedPllMastery(
   if (totalAttempts < 21) {
     return {
       achieved: false,
-      summaryText: "Meta: reconhecer em menos de 0,40s com 90%+ de acerto",
+      summaryText: "Meta: acertar 90%+ dos casos sem precisar girar o cubo",
     };
   }
   const weightedAvg = Math.round(
@@ -91,7 +97,9 @@ export function buildDailyPrescription(
     curriculum.activeWeek
   );
 
-  // 1. Find biggest CFOP bottleneck from splits
+  const hasMeasuredSplits = Boolean(curriculum.splits.updatedAt);
+
+  // 1. Find biggest CFOP bottleneck from splits (only if actually measured; otherwise default to F2L flow)
   const splits = curriculum.splits;
   const sumSplits =
     splits.crossMs +
@@ -101,224 +109,252 @@ export function buildDailyPrescription(
     splits.pllMs;
   const totalMs = Math.max(100, sumSplits || splits.totalMs);
 
-  let worstBenchmark = CFOP_SPLIT_BENCHMARKS[2]; // default F2L 2-4
-  let worstScore = -Infinity;
-
-  for (const b of CFOP_SPLIT_BENCHMARKS) {
-    const userMs = splits[b.key];
-    const targetMs = b.targetsMs[curriculum.targetProfile];
-    const pct = (userMs / totalMs) * 100;
-    const ratioOverTarget = userMs / Math.max(1, targetMs);
-    const pctExcess = Math.max(0, pct - b.maxPct) / 10;
-    const score = ratioOverTarget + pctExcess;
-    if (score > worstScore) {
-      worstScore = score;
-      worstBenchmark = b;
+  let worstBenchmark = CFOP_SPLIT_BENCHMARKS[2]; // F2L 2-4 is universal highest-leverage default
+  if (hasMeasuredSplits) {
+    let worstScore = -Infinity;
+    for (const b of CFOP_SPLIT_BENCHMARKS) {
+      const userMs = splits[b.key];
+      const targetMs = b.targetsMs[curriculum.targetProfile] ?? b.targetsMs.sub20;
+      const pct = (userMs / totalMs) * 100;
+      const ratioOverTarget = userMs / Math.max(1, targetMs);
+      const pctExcess = Math.max(0, pct - b.maxPct) / 10;
+      const score = ratioOverTarget + pctExcess;
+      if (score > worstScore) {
+        worstScore = score;
+        worstBenchmark = b;
+      }
     }
   }
 
   const userBottleneckMs = splits[worstBenchmark.key];
-  const targetBottleneckMs = worstBenchmark.targetsMs[curriculum.targetProfile];
-  const bottleneckDetail = `Seu tempo atual nesta fase é ${(
-    userBottleneckMs / 1000
-  ).toFixed(2)}s (ideal para ${profile.label}: ${(
-    targetBottleneckMs / 1000
-  ).toFixed(2)}s).`;
+  const targetBottleneckMs =
+    worstBenchmark.targetsMs[curriculum.targetProfile] ??
+    worstBenchmark.targetsMs.sub20;
+
+  const bottleneckDetail = hasMeasuredSplits
+    ? `Na sua medição, ${worstBenchmark.label} levou ${(
+        userBottleneckMs / 1000
+      ).toFixed(2)}s (alvo para ${profile.label}: ${(
+        targetBottleneckMs / 1000
+      ).toFixed(2)}s).`
+    : `Roteiro equilibrado para ${profile.label}. Quando quiser descobrir sua fase mais lenta exata, meça na aba Meu Nível.`;
 
   const pllMastery = computeTwoSidedPllMastery(twoSidedPllStats);
 
-  // Block 1: Warmup based on style track
+  // Block 1: Warmup
   let warmupBlock: DailyPrescriptionBlock;
   if (curriculum.styleTrack === "motor") {
     warmupBlock = {
       id: "warmup-motor",
-      role: "1. Aquecimento",
-      title: "M1 · Giros Duplos Rápidos (U2 e D2)",
+      stepNumber: 1,
+      role: "Passo 1 · Aquecimento",
+      title: "Soltar os Dedos: Giros Duplos (U2 e D2)",
       reason:
-        "Na sua trilha de velocidade pura, aquecer os dedos sem soltar a pegada evita travadas no resto do treino.",
+        "Aquece os dedos mantendo os polegares firmes na frente do cubo para evitar travadas.",
       durationMinutes: 5,
-      masteryCriteria: "Meta: fazer U2 e D2 em menos de 0,18s sem perder a pegada",
+      masteryCriteria: "Meta: giros limpos sem soltar a pegada principal",
       masteryAchieved: false,
-      actionLabel: "Iniciar Aquecimento",
+      actionLabel: "Começar Passo 1 (5 min)",
       action: {
-        subTab: "exercises",
+        subTab: "today",
         category: "m1_double_flicks",
         exerciseGroup: "spec",
+        startImmediately: true,
       },
     };
   } else if (curriculum.styleTrack === "combinatorial") {
     warmupBlock = {
       id: "warmup-comb",
-      role: "1. Aquecimento",
-      title: "F1 · F2L Curto (Menos de 6 Movimentos)",
+      stepNumber: 1,
+      role: "Passo 1 · Aquecimento",
+      title: "Atalhos de F2L (Menos Movimentos)",
       reason:
-        "Na sua trilha de eficiência, começar pensando em soluções curtas reduz o total de giros da solve.",
+        "Treina soluções curtas para encaixar pares sem precisar girar o cubo inteiro.",
       durationMinutes: 5,
-      masteryCriteria: "Meta: resolver o par sem girar o cubo todo (0 rotações y)",
+      masteryCriteria: "Meta: resolver o par com 0 rotações do cubo",
       masteryAchieved: false,
-      actionLabel: "Abrir Lab F2L",
+      actionLabel: "Abrir Atalhos F2L",
       action: {
-        subTab: "exercises",
+        subTab: "practice",
         category: "f1_f2l_efficient",
         exerciseGroup: "f1_lab",
+        startImmediately: false,
       },
     };
   } else {
     warmupBlock = {
       id: "warmup-hybrid",
-      role: "1. Aquecimento",
-      title: "C2 · Ritmo no Metrônomo (1 Giro por Batida)",
+      stepNumber: 1,
+      role: "Passo 1 · Aquecimento",
+      title: "Ritmo no Metrônomo (1 Giro por Batida)",
       reason:
-        "Aquecer no metrônomo acalma a mão e treina o olho para procurar a próxima peça enquanto você gira.",
+        "Acalma a mão e ensina seus olhos a procurarem o próximo par enquanto os dedos giram.",
       durationMinutes: 5,
       suggestedBpm: recommendedBpm,
-      masteryCriteria: `Meta: manter ${recommendedBpm} BPM sem pausas entre os pares`,
+      masteryCriteria: `Meta: seguir ${recommendedBpm} BPM sem parar entre os pares`,
       masteryAchieved: false,
-      actionLabel: "Iniciar com Metrônomo",
+      actionLabel: "Começar Passo 1 (5 min)",
       action: {
-        subTab: "exercises",
+        subTab: "today",
         category: "c2_metronome",
         exerciseGroup: "spec",
+        startImmediately: true,
       },
     };
   }
 
-  // Block 2: Attack the biggest bottleneck
+  // Block 2: Main focus / Bottleneck
   let bottleneckBlock: DailyPrescriptionBlock;
   if (worstBenchmark.key === "pllMs") {
     bottleneckBlock = {
       id: "bottleneck-pll",
-      role: "2. Seu Maior Gargalo",
-      title: "C4 · Reconhecer PLL Olhando Só 2 Lados",
+      stepNumber: 2,
+      role: "Passo 2 · Ponto Principal",
+      title: "Reconhecer a PLL Olhando Só 2 Lados",
       reason:
-        "A sua maior perda de tempo está na PLL. Reconhecer o caso sem girar o cubo economiza até 0,5s por solve.",
+        "Evita perder tempo girando o cubo ou o topo várias vezes no final da solve.",
       durationMinutes: 8,
       masteryCriteria: pllMastery.summaryText,
       masteryAchieved: pllMastery.achieved,
-      actionLabel: "Treinar 2-Sided PLL",
+      actionLabel: "Começar Quiz de PLL",
       action: {
         subTab: "two_sided_pll",
+        startImmediately: false,
       },
     };
   } else if (worstBenchmark.key === "ollMs") {
     bottleneckBlock = {
       id: "bottleneck-oll",
-      role: "2. Seu Maior Gargalo",
-      title: "M4 · Sequência Rápida de 10 OLLs",
+      stepNumber: 2,
+      role: "Passo 2 · Ponto Principal",
+      title: "Sequência Rápida de OLL",
       reason:
-        "A sua maior perda de tempo está na OLL. Repetir casos seguidos automatiza a mão e reduz a hesitação.",
+        "Repetir casos em sequência deixa o reconhecimento e a mão automáticos.",
       durationMinutes: 8,
-      masteryCriteria: "Meta: média abaixo de 1,00s por caso sem pausar entre eles",
+      masteryCriteria: "Meta: executar os casos seguidos sem hesitar",
       masteryAchieved: false,
-      actionLabel: "Iniciar Bloco OLL",
+      actionLabel: "Começar Passo 2 (8 min)",
       action: {
-        subTab: "exercises",
+        subTab: "today",
         category: "m4_time_attack_oll",
         exerciseGroup: "spec",
+        startImmediately: true,
       },
     };
   } else if (worstBenchmark.key === "crossMs") {
     bottleneckBlock = {
       id: "bottleneck-cross",
-      role: "2. Seu Maior Gargalo",
-      title: "I2 · Escolher a Melhor Cruz (Qualquer Cor)",
+      stepNumber: 2,
+      role: "Passo 2 · Ponto Principal",
+      title: "Achar a Melhor Cruz na Inspeção",
       reason:
-        "Sua Cruz está levando mais tempo que o ideal. Achar cruzes de 4 a 6 movimentos facilita muito o começo da solve.",
+        "Cruzes curtas (4 a 6 movimentos) deixam o começo da solve muito mais tranquilo.",
       durationMinutes: 8,
-      masteryCriteria: "Meta: escolher a cor e planejar a cruz em menos de 4s",
+      masteryCriteria: "Meta: escolher a cor e planejar a cruz antes de girar",
       masteryAchieved: false,
-      actionLabel: "Treinar Cruz Ótima",
+      actionLabel: "Começar Passo 2 (8 min)",
       action: {
-        subTab: "exercises",
+        subTab: "today",
         category: "i2_color_neutrality",
         exerciseGroup: "spec",
+        startImmediately: true,
       },
     };
   } else if (worstBenchmark.key === "f2lPair1Ms") {
     bottleneckBlock = {
       id: "bottleneck-pair1",
-      role: "2. Seu Maior Gargalo",
-      title: "I1 · Planejar Cruz + 1º Par Sem Pressa",
+      stepNumber: 2,
+      role: "Passo 2 · Ponto Principal",
+      title: "Planejar Cruz + 1º Par Sem Pressa",
       reason:
-        "A transição da Cruz para o 1º Par está demorando. Treinar sem relógio de 15s ensina seu cérebro a enxergar o par antes de começar.",
+        "Elimina aquela travada clássica que acontece logo depois de terminar a cruz.",
       durationMinutes: 8,
-      masteryCriteria: "Meta: baixar o tempo de planejamento até caber em menos de 12s",
+      masteryCriteria: "Meta: enxergar a cruz e o 1º par antes de soltar o timer",
       masteryAchieved: false,
-      actionLabel: "Treinar Cross+1",
+      actionLabel: "Começar Passo 2 (8 min)",
       action: {
-        subTab: "exercises",
+        subTab: "today",
         category: "i1_unlimited_cross1",
         exerciseGroup: "spec",
+        startImmediately: true,
       },
     };
   } else {
     bottleneckBlock = {
       id: "bottleneck-f2l",
-      role: "2. Seu Maior Gargalo",
-      title: "C1 · F2L às Cegas (Confiança Muscular)",
+      stepNumber: 2,
+      role: "Passo 2 · Ponto Principal",
+      title: "F2L Sem Olhar (Confiança nos Dedos)",
       reason:
-        "Os pares 2 a 4 do F2L são o seu maior gargalo. Planejar o par e fazer sem olhar libera seus olhos para o próximo par.",
+        "Olhe o par, feche os olhos e encaixe. Isso libera sua visão para achar o próximo par.",
       durationMinutes: 8,
-      masteryCriteria: "Meta: acertar o par sem olhar e evoluir para 2 pares seguidos",
+      masteryCriteria: "Meta: acertar o par de olhos fechados sem travar",
       masteryAchieved: false,
-      actionLabel: "Treinar F2L às Cegas",
+      actionLabel: "Começar Passo 2 (8 min)",
       action: {
-        subTab: "exercises",
+        subTab: "today",
         category: "c1_blind_f2l",
         exerciseGroup: "spec",
+        startImmediately: true,
       },
     };
   }
 
-  // Block 3: Focus of the current periodization week
+  // Block 3: Focus of the current week
   let weekBlock: DailyPrescriptionBlock;
   if (curriculum.activeWeek === 1) {
     weekBlock = {
       id: "week-1-focus",
-      role: "3. Foco da Semana",
-      title: "C3 · Solves Lentas Sem Nenhuma Pausa",
+      stepNumber: 3,
+      role: "Passo 3 · Foco da Semana",
+      title: "Solves Calmas Sem Nenhuma Parada",
       reason:
-        "Na Semana 1, o objetivo não é girar rápido, mas sim eliminar paradas e cortes no ritmo durante todo o F2L.",
+        "Gire na metade da sua velocidade máxima, mas proíba suas mãos de pararem durante o F2L.",
       durationMinutes: 8,
-      masteryCriteria: "Meta: 20 solves seguidas sem travar mais que 0,20s",
+      masteryCriteria: "Meta: emendar um par no outro sem pausas bruscas",
       masteryAchieved: false,
-      actionLabel: "Iniciar Slow Solves",
+      actionLabel: "Começar Passo 3 (8 min)",
       action: {
-        subTab: "exercises",
+        subTab: "today",
         category: "c3_slow_solves",
         exerciseGroup: "spec",
+        startImmediately: true,
       },
     };
   } else if (curriculum.activeWeek === 2) {
     weekBlock = {
       id: "week-2-focus",
-      role: "3. Foco da Semana",
-      title: "M3 · Encaixar Pares Atrás Sem Girar o Cubo",
+      stepNumber: 3,
+      role: "Passo 3 · Foco da Semana",
+      title: "Encaixar Pares Atrás Sem Virar o Cubo",
       reason:
-        "Na Semana 2, o foco é velocidade fluida. Resolver os cantos de trás (BR/BL) sem girar o cubo economiza muito tempo.",
+        "Aprender a encaixar nos cantos de trás (BR e BL) economiza rotações inteiras.",
       durationMinutes: 8,
-      masteryCriteria: "Meta: menos de 1,20s por par traseiro com 0 rotações",
+      masteryCriteria: "Meta: resolver o par traseiro com 0 rotações do cubo",
       masteryAchieved: false,
-      actionLabel: "Treinar Back-Slot",
+      actionLabel: "Começar Passo 3 (8 min)",
       action: {
-        subTab: "exercises",
+        subTab: "today",
         category: "m3_back_slot",
         exerciseGroup: "spec",
+        startImmediately: true,
       },
     };
   } else {
     weekBlock = {
       id: "week-3-focus",
-      role: "3. Foco da Semana",
-      title: "Simulação WCA (Ao5 / Ao12) Contra o Ghost",
+      stepNumber: 3,
+      role: "Passo 3 · Foco da Semana",
+      title: "Simulado de Campeonato (Ao5 / Ao12)",
       reason:
-        "Na Semana 3, é hora de testar tudo sob pressão real com inspeção rígida de 15 segundos.",
+        "Hora de testar tudo o que você treinou respeitando os 15 segundos de inspeção.",
       durationMinutes: 10,
-      masteryCriteria: "Meta: manter seus tempos regulares (desvio padrão ≤ 0,45s)",
+      masteryCriteria: "Meta: manter regularidade sem estourar os 15s",
       masteryAchieved: false,
-      actionLabel: "Abrir Simulação WCA",
+      actionLabel: "Abrir Simulado WCA",
       action: {
         subTab: "phase_drills",
+        startImmediately: false,
       },
     };
   }
@@ -327,7 +363,8 @@ export function buildDailyPrescription(
     profileLabel: profile.label,
     styleLabel: style.title,
     activeWeek: curriculum.activeWeek,
-    bottleneckLabel: worstBenchmark.label,
+    hasMeasuredSplits,
+    bottleneckLabel: hasMeasuredSplits ? worstBenchmark.label : "Fluidez no F2L",
     bottleneckDetail,
     recommendedBpm,
     blocks: [warmupBlock, bottleneckBlock, weekBlock],

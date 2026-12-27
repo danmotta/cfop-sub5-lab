@@ -24,10 +24,13 @@ interface PhaseDrillPanelProps {
 }
 
 const GHOST_PRESETS: { id: TargetProfileId | "my_ao12"; label: string; targetMs: number }[] = [
+  { id: "sub30", label: "Ghost Sub-30 (28,0s)", targetMs: 28000 },
+  { id: "sub20", label: "Ghost Sub-20 (18,5s)", targetMs: 18500 },
+  { id: "sub15", label: "Ghost Sub-15 (14,0s)", targetMs: 14000 },
   { id: "sub10", label: "Ghost Sub-10 (9,50s)", targetMs: 9500 },
   { id: "sub7", label: "Ghost Sub-7 (6,50s)", targetMs: 6500 },
   { id: "sub5", label: "Ghost Sub-5 (4,80s)", targetMs: 4800 },
-  { id: "my_ao12", label: "Ghost Minha Ao12", targetMs: 10000 },
+  { id: "my_ao12", label: "Ghost Minha Ao12", targetMs: 15000 },
 ];
 
 export function PhaseDrillPanel({
@@ -50,7 +53,7 @@ export function PhaseDrillPanel({
 
   // WCA Sim / Ghost state
   const [simFormat, setSimFormat] = useState<5 | 12>(5);
-  const [ghostId, setGhostId] = useState<TargetProfileId | "my_ao12">("sub7");
+  const [ghostId, setGhostId] = useState<TargetProfileId | "my_ao12">("sub20");
   const [simScramble, setSimScramble] = useState("R U R' F' U L2 D' B2 U");
   const [simSolves, setSimSolves] = useState<
     { ms: number; penalty: TimerPenalty; effectiveMs: number; ghostMs: number }[]

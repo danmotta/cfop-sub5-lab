@@ -3,6 +3,7 @@ import type { DrillCategory, StyleTrackId, TargetProfileId } from "@/types/cfop"
 export interface KinematicProfileSpec {
   id: TargetProfileId;
   label: string;
+  rangeLabel: string;
   targetTimeLabel: string;
   targetTotalMs: number;
   stmRange: string;
@@ -13,45 +14,111 @@ export interface KinematicProfileSpec {
   characteristics: string;
 }
 
+export function inferTargetProfileFromAvgMs(avgMs: number): TargetProfileId {
+  if (avgMs > 26000) return "sub30";
+  if (avgMs > 16500) return "sub20";
+  if (avgMs > 11000) return "sub15";
+  if (avgMs > 7800) return "sub10";
+  if (avgMs > 5600) return "sub7";
+  return "sub5";
+}
+
+export function buildEstimatedSplitsForTotalMs(totalMs: number) {
+  const total = Math.max(3000, Math.round(totalMs));
+  return {
+    totalMs: total,
+    crossMs: Math.round(total * 0.12),
+    f2lPair1Ms: Math.round(total * 0.13),
+    f2lPairs234Ms: Math.round(total * 0.38),
+    ollMs: Math.round(total * 0.18),
+    pllMs: Math.round(total * 0.19),
+  };
+}
+
 export const KINEMATIC_PROFILES: KinematicProfileSpec[] = [
+  {
+    id: "sub30",
+    label: "Sub-30",
+    rangeLabel: "Acima de 25s",
+    targetTimeLabel: "25 s a 30 s",
+    targetTotalMs: 28000,
+    stmRange: "70 a 82 giros",
+    targetStm: 74,
+    tpsRange: "2,4 a 3,0 giros/s",
+    targetTps: 2.6,
+    pauseProfile: "Pausas longas procurando peças",
+    characteristics:
+      "Cruz na base sem virar o cubo, F2L intuitivo com calma e última camada em 2 etapas (2-Look OLL e PLL).",
+  },
+  {
+    id: "sub20",
+    label: "Sub-20",
+    rangeLabel: "15s a 25s",
+    targetTimeLabel: "17 s a 20 s",
+    targetTotalMs: 18500,
+    stmRange: "62 a 70 giros",
+    targetStm: 66,
+    tpsRange: "3,4 a 4,2 giros/s",
+    targetTps: 3.6,
+    pauseProfile: "Pausas médias entre os pares",
+    characteristics:
+      "Cruz planejada na inspeção, diminuir paradas no F2L e consolidar os 21 casos de PLL.",
+  },
+  {
+    id: "sub15",
+    label: "Sub-15",
+    rangeLabel: "11s a 15s",
+    targetTimeLabel: "13 s a 15 s",
+    targetTotalMs: 14000,
+    stmRange: "58 a 64 giros",
+    targetStm: 61,
+    tpsRange: "4,2 a 5,5 giros/s",
+    targetTps: 4.5,
+    pauseProfile: "Pequenas paradas de busca",
+    characteristics:
+      "Cruz em até 8 movimentos, ritmo contínuo nos 4 pares de F2L e aprendizado gradual dos 57 OLLs.",
+  },
   {
     id: "sub10",
     label: "Sub-10",
-    targetTimeLabel: "9,50 s a 10,00 s",
+    rangeLabel: "8s a 11s",
+    targetTimeLabel: "9,5 s a 10,0 s",
     targetTotalMs: 9500,
-    stmRange: "56 a 62 STM",
+    stmRange: "56 a 62 giros",
     targetStm: 58,
-    tpsRange: "6,0 a 7,2 TPS",
+    tpsRange: "6,0 a 7,2 giros/s",
     targetTps: 6.5,
-    pauseProfile: "3 a 5 pausas (0,3s a 0,8s)",
+    pauseProfile: "Micro-pausas curtas no F2L",
     characteristics:
-      "Resolução reativa; pausas no F2L; 2 a 4 rotações de cubo; inspeção focada apenas na Cruz.",
+      "Transição firme da Cruz para o 1º par, menos rotações do cubo inteiro e OLL/PLL completos.",
   },
   {
     id: "sub7",
     label: "Sub-7",
-    targetTimeLabel: "6,50 s a 7,00 s",
+    rangeLabel: "6s a 8s",
+    targetTimeLabel: "6,5 s a 7,0 s",
     targetTotalMs: 6500,
-    stmRange: "53 a 58 STM",
+    stmRange: "53 a 58 giros",
     targetStm: 55,
-    tpsRange: "8,5 a 10,0 TPS",
+    tpsRange: "8,5 a 10,0 giros/s",
     targetTps: 8.8,
-    pauseProfile: "1 a 2 micro-pausas (<0,2s)",
+    pauseProfile: "Quase sem paradas (<0,2s)",
     characteristics:
-      "Lookahead intermediário (Tracking); 0 a 1 rotação; planejamento consistente de Cross+1.",
+      "Planejar Cruz + 1º par na inspeção, olhar o próximo par enquanto encaixa o atual e reconhecer PLL por 2 lados.",
   },
   {
     id: "sub5",
-    label: "Sub-5 (Elite)",
-    targetTimeLabel: "4,20 s a 4,80 s",
+    label: "Sub-5",
+    rangeLabel: "Abaixo de 6s",
+    targetTimeLabel: "4,2 s a 4,8 s",
     targetTotalMs: 4800,
-    stmRange: "35 a 52 STM",
+    stmRange: "35 a 52 giros",
     targetStm: 48,
-    tpsRange: "10,5 a 14,5 TPS",
+    tpsRange: "10,5 a 14,5 giros/s",
     targetTps: 11.2,
-    pauseProfile: "Zero pausas perceptíveis",
+    pauseProfile: "Fluxo contínuo sem pausas",
     characteristics:
-      "Fluxo ininterrupto; Cross+1 e Cross+2 na inspeção; 0-rotation F2L; cancelamentos e ZBLL/OLLCP.",
+      "Cruz + 1 ou 2 pares na inspeção, F2L sem girar o cubo, cancelamentos e algoritmos avançados.",
   },
 ];
 
@@ -106,58 +173,93 @@ export interface CfopSplitBenchmark {
 export const CFOP_SPLIT_BENCHMARKS: CfopSplitBenchmark[] = [
   {
     key: "crossMs",
-    label: "Cruz (Cross)",
+    label: "Cruz",
     idealRatioLabel: "10% a 12%",
     maxPct: 12.5,
-    targetsMs: { sub10: 1140, sub7: 780, sub5: 550 },
+    targetsMs: {
+      sub30: 3400,
+      sub20: 2200,
+      sub15: 1680,
+      sub10: 1140,
+      sub7: 780,
+      sub5: 550,
+    },
     diagnosticText:
-      "Falha de pré-planejamento na inspeção; execução com pausas ou excesso de movimentos (>8 STM).",
+      "Cruz demorando além do ideal. Planeje as 4 peças inteiras durante a inspeção antes de girar.",
     recommendedCategory: "i2_color_neutrality",
-    recommendedLabel: "I2 · Neutralidade & Cruz Ótima",
+    recommendedLabel: "Escolher a Melhor Cruz",
   },
   {
     key: "f2lPair1Ms",
-    label: "Par F2L 1",
+    label: "1º Par do F2L",
     idealRatioLabel: "~12%",
     maxPct: 13.0,
-    targetsMs: { sub10: 1150, sub7: 750, sub5: 500 },
+    targetsMs: {
+      sub30: 3600,
+      sub20: 2400,
+      sub15: 1750,
+      sub10: 1150,
+      sub7: 750,
+      sub5: 500,
+    },
     diagnosticText:
-      "Ausência de previsão de Cross+1 durante os 15 segundos regulamentares (transição Cruz→Par 1 > 0,10s).",
+      "Parada longa logo após terminar a cruz. Treine acompanhar pelo menos 1 peça do primeiro par já na inspeção.",
     recommendedCategory: "i1_unlimited_cross1",
-    recommendedLabel: "I1 · Cross+1 Sem Limite",
+    recommendedLabel: "Planejar Cruz + 1º Par",
   },
   {
     key: "f2lPairs234Ms",
-    label: "Pares F2L 2 a 4 (soma)",
-    idealRatioLabel: "36% a 39% (~12–13% cada)",
+    label: "Pares 2 a 4 do F2L",
+    idealRatioLabel: "36% a 39%",
     maxPct: 40.0,
-    targetsMs: { sub10: 3600, sub7: 2500, sub5: 1900 },
+    targetsMs: {
+      sub30: 10500,
+      sub20: 7200,
+      sub15: 5300,
+      sub10: 3600,
+      sub7: 2500,
+      sub5: 1900,
+    },
     diagnosticText:
-      "Déficit de lookahead (Spotting em vez de Tracking/Knowing), excesso de rotações y/y' e hesitação entre pares.",
+      "Muitas paradas procurando peças entre os pares ou excesso de rotações do cubo todo.",
     recommendedCategory: "c1_blind_f2l",
-    recommendedLabel: "C1 · Blind F2L & C2 Metrônomo",
+    recommendedLabel: "F2L Sem Olhar & Fluidez",
   },
   {
     key: "ollMs",
-    label: "OLL",
+    label: "OLL (Orientar Topo)",
     idealRatioLabel: "16% a 18%",
     maxPct: 18.5,
-    targetsMs: { sub10: 1710, sub7: 1170, sub5: 860 },
+    targetsMs: {
+      sub30: 5000,
+      sub20: 3200,
+      sub15: 2500,
+      sub10: 1710,
+      sub7: 1170,
+      sub5: 860,
+    },
     diagnosticText:
-      "Reconhecimento multi-face lento; falta de domínio de algoritmos regripless em alto TPS.",
+      "Demora para reconhecer o desenho do topo ou hesitação na execução do algoritmo.",
     recommendedCategory: "m4_time_attack_oll",
-    recommendedLabel: "M4 · Time Attack OLL (10x)",
+    recommendedLabel: "Bateria Rápida de OLL",
   },
   {
     key: "pllMs",
-    label: "PLL",
+    label: "PLL (Permutar Topo)",
     idealRatioLabel: "18% a 20%",
     maxPct: 20.5,
-    targetsMs: { sub10: 1900, sub7: 1300, sub5: 960 },
+    targetsMs: {
+      sub30: 5500,
+      sub20: 3500,
+      sub15: 2770,
+      sub10: 1900,
+      sub7: 1300,
+      sub5: 960,
+    },
     diagnosticText:
-      "Falta de reconhecimento em 2 faces (2-sided PLL); demora no cálculo do ajuste final da camada U (AUF).",
+      "Gira o cubo ou o topo várias vezes antes de descobrir qual é a PLL.",
     recommendedCategory: "c4_two_sided_pll",
-    recommendedLabel: "C4 · 2-Sided PLL (<0,40s)",
+    recommendedLabel: "Reconhecer PLL por 2 Lados",
   },
 ];
 
