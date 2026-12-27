@@ -72,3 +72,20 @@ export async function idbSet(key: string, value: unknown): Promise<boolean> {
     }
   });
 }
+
+export async function idbDelete(key: string): Promise<boolean> {
+  const db = await openOfflineDb();
+  if (!db) return false;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      const store = tx.objectStore(STORE_NAME);
+      store.delete(key);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+}

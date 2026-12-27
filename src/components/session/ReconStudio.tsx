@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   AlertCircle,
   Check,
@@ -20,6 +21,7 @@ import {
   Sparkles,
   Trash2,
   User,
+  Video,
   X,
 } from "lucide-react";
 import {
@@ -111,6 +113,12 @@ interface ReconStudioProps {
   onOpenTutorial?: () => void;
 }
 
+const VideoSolveAnalyzer = dynamic(
+  () => import("./video/VideoSolveAnalyzer").then((m) => m.VideoSolveAnalyzer),
+  { ssr: false }
+);
+
+type ReconStudioMode = "recons" | "video";
 type ReconFilterTab = "all" | "elite" | "mine";
 
 export function ReconStudio({
@@ -120,6 +128,7 @@ export function ReconStudio({
   onDeleteCustomReconstruction,
   onOpenTutorial,
 }: ReconStudioProps) {
+  const [studioMode, setStudioMode] = useState<ReconStudioMode>("recons");
   const [filterTab, setFilterTab] = useState<ReconFilterTab>("all");
   const [selectedId, setSelectedId] = useState(ELITE_RECONSTRUCTIONS[0].id);
   const [stepIndex, setStepIndex] = useState(0);
@@ -389,6 +398,46 @@ export function ReconStudio({
 
   return (
     <div className="space-y-5">
+      {/* Studio Mode Tabs: Elite Reconstructions vs Video Solve Analyzer */}
+      <div
+        role="tablist"
+        aria-label="Modo do Estúdio de Reconstrução"
+        className="flex flex-wrap items-center gap-2 rounded-2xl border border-zinc-800/90 bg-zinc-950/80 p-2"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={studioMode === "recons"}
+          onClick={() => setStudioMode("recons")}
+          className={`inline-flex min-h-11 lg:min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+            studioMode === "recons"
+              ? "border-amber-400 bg-amber-400 text-zinc-950"
+              : "border-transparent bg-transparent text-zinc-300 hover:bg-zinc-900 hover:text-zinc-100"
+          }`}
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          Reconstruções de Elite
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={studioMode === "video"}
+          onClick={() => setStudioMode("video")}
+          className={`inline-flex min-h-11 lg:min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+            studioMode === "video"
+              ? "border-amber-400 bg-amber-400 text-zinc-950"
+              : "border-transparent bg-transparent text-zinc-300 hover:bg-zinc-900 hover:text-zinc-100"
+          }`}
+        >
+          <Video className="h-3.5 w-3.5" />
+          Análise por Vídeo (IA + Splits)
+        </button>
+      </div>
+
+      {studioMode === "video" ? (
+        <VideoSolveAnalyzer timerSessions={timerSessions} />
+      ) : (
+      <>
       <section className="rounded-2xl border border-zinc-800/90 bg-zinc-950/80 p-5">
         {/* Top Bar: Title + Add Own Recon */}
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1022,6 +1071,8 @@ export function ReconStudio({
             </form>
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   );
