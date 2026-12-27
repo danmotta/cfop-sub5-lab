@@ -223,7 +223,7 @@ export function MetronomeWidget({
           type="button"
           onClick={controller.toggle}
           title="Ligar/Desligar Metrônomo"
-          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold tabular-nums transition ${
+          className={`inline-flex min-h-11 lg:min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-3 lg:px-2.5 py-1.5 text-xs font-semibold tabular-nums transition ${
             controller.isPlaying
               ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-200"
               : "border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-700"
@@ -253,7 +253,8 @@ export function MetronomeWidget({
             setPopoverOpen((p) => !p);
           }}
           title="Ajustar BPM e modos do Metrônomo"
-          className="cursor-pointer rounded-lg border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-400 hover:border-zinc-700 hover:text-zinc-100"
+          aria-label="Ajustar BPM e modos do Metrônomo"
+          className="inline-flex min-h-11 min-w-11 lg:min-h-8 lg:min-w-8 cursor-pointer items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-400 hover:border-zinc-700 hover:text-zinc-100"
         >
           {popoverOpen ? (
             <ChevronUp className="h-3.5 w-3.5" />
@@ -267,7 +268,7 @@ export function MetronomeWidget({
           onClick={() => setGuideOpen(true)}
           title="Como usar o metrônomo"
           aria-label="Como usar o metrônomo"
-          className="cursor-pointer rounded-lg border border-zinc-800 bg-zinc-900 p-1.5 text-amber-300 hover:border-amber-400/60"
+          className="inline-flex min-h-11 min-w-11 lg:min-h-8 lg:min-w-8 cursor-pointer items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 p-1.5 text-amber-300 hover:border-amber-400/60"
         >
           <HelpCircle className="h-3.5 w-3.5" />
         </button>

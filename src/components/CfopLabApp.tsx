@@ -284,9 +284,15 @@ export function CfopLabApp() {
 
   return (
     <div className="min-h-screen bg-[#09090b] text-zinc-100">
-      {/* Top Sticky Header */}
+      {/* Top Sticky Header — synced container keyline with <main> (zero edge drift) */}
       <header className="sticky top-0 z-30 border-b border-zinc-800/90 bg-[#09090b]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+        <div
+          className={`mx-auto flex flex-wrap items-center justify-between gap-3 py-3.5 ${
+            activeTab === "timer"
+              ? "max-w-[1600px] px-3 sm:px-4"
+              : "max-w-6xl px-4 sm:px-6"
+          }`}
+        >
           {/* Brand */}
           <div className="flex items-center gap-3">
             <div className="grid h-9 w-9 grid-cols-2 gap-0.5 rounded-xl border border-amber-400/40 bg-zinc-900 p-1.5 shadow-inner">
@@ -323,22 +329,26 @@ export function CfopLabApp() {
 
             <button
               type="button"
+              aria-label="Exportar backup JSON"
+              title="Exportar backup .json"
               onClick={() => {
                 exportBackup();
                 showToast("ok", "Backup .json exportado com sucesso.");
               }}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-white"
+              className="inline-flex min-h-11 min-w-11 lg:min-h-9 lg:min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 lg:px-2.5 py-2 lg:py-1.5 text-xs font-medium text-zinc-300 whitespace-nowrap transition hover:border-zinc-700 hover:text-white"
             >
-              <Download className="h-3.5 w-3.5" />
+              <Download className="h-4 w-4 lg:h-3.5 lg:w-3.5" />
               <span className="hidden sm:inline">Exportar</span>
             </button>
 
             <button
               type="button"
+              aria-label="Importar backup JSON"
+              title="Importar backup .json"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-white"
+              className="inline-flex min-h-11 min-w-11 lg:min-h-9 lg:min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 lg:px-2.5 py-2 lg:py-1.5 text-xs font-medium text-zinc-300 whitespace-nowrap transition hover:border-zinc-700 hover:text-white"
             >
-              <Upload className="h-3.5 w-3.5" />
+              <Upload className="h-4 w-4 lg:h-3.5 lg:w-3.5" />
               <span className="hidden sm:inline">Importar</span>
             </button>
             <input
@@ -352,9 +362,16 @@ export function CfopLabApp() {
         </div>
 
         {/* Main Navigation Tabs (5 tabs, Timer WCA at Position 1) */}
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <div
+          className={`mx-auto ${
+            activeTab === "timer"
+              ? "max-w-[1600px] px-3 sm:px-4"
+              : "max-w-6xl px-4 sm:px-6"
+          }`}
+        >
           <nav
-            className="flex gap-1 overflow-x-auto"
+            role="tablist"
+            className="no-scrollbar flex gap-1 overflow-x-auto"
             aria-label="Navegação principal"
           >
             {(
@@ -392,8 +409,10 @@ export function CfopLabApp() {
                 <button
                   key={tab.id}
                   type="button"
+                  role="tab"
+                  aria-selected={isActive}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex shrink-0 cursor-pointer items-center gap-2 border-b-2 px-4 py-2.5 text-xs sm:text-sm font-semibold transition ${
+                  className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2.5 text-xs sm:text-sm font-semibold transition ${
                     isActive
                       ? "border-amber-400 text-amber-300"
                       : "border-transparent text-zinc-400 hover:text-zinc-200"
