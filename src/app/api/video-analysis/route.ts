@@ -252,6 +252,8 @@ export async function POST(req: NextRequest) {
     if (!geminiRes.ok) {
       const errText = await geminiRes.text().catch(() => "");
       console.error("[video-analysis] Gemini error:", geminiRes.status, errText);
+
+      if (geminiRes.status === 429) {
         return NextResponse.json(
           {
             error:
@@ -260,6 +262,7 @@ export async function POST(req: NextRequest) {
           { status: 429 }
         );
       }
+
       if (
         body.mode === "youtube" &&
         (geminiRes.status === 400 ||
@@ -274,14 +277,15 @@ export async function POST(req: NextRequest) {
           { status: 422 }
         );
       }
-      return NextResponse.json(
-      {
-        error: `Erro na API do Gemini (${geminiRes.status}): ${errText.slice(0, 220) || "Tente novamente em instantes."}`,
-      },
-      { status: 502 }
-    );
-    }
 
+      return NextResponse.json(
+        {
+          error: `Erro na API do Gemini (${geminiRes.status}): ${errText.slice(0, 220) || "Tente novamente em instantes."}`,
+        },
+        { status: 502 }
+      );
+    }
+    
     const payload = (await geminiRes.json()) as {
       candidates?: Array<{
         content?: { parts?: Array<{ text?: string }> };
