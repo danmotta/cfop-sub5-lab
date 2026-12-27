@@ -85,6 +85,7 @@ export function CfopLabApp() {
     trainingCurriculum,
     twoSidedPllStats,
     metronomeSettings,
+    customReconstructions,
     hydrated,
     updateCase,
     setCaseStatus,
@@ -111,6 +112,8 @@ export function CfopLabApp() {
     recordTwoSidedPllAttempt,
     resetTwoSidedPllStats,
     updateMetronomeSettings,
+    saveCustomReconstruction,
+    deleteCustomReconstruction,
     setActiveTimerSessionId,
     createTimerSession,
     updateTimerSession,
@@ -393,7 +396,7 @@ export function CfopLabApp() {
                 },
                 {
                   id: "session" as const,
-                  label: "Sessão Focada (≤ 10 min)",
+                  label: "Treino",
                   icon: Timer,
                 },
                 {
@@ -498,7 +501,7 @@ export function CfopLabApp() {
                   setActiveTab("session");
                   showToast(
                     "ok",
-                    `Conjunto ${target.model}/${target.setLabel} carregado na Sessão Focada.`
+                    `Conjunto ${target.model}/${target.setLabel} pronto para treinar!`
                   );
                 }}
               />
@@ -519,6 +522,8 @@ export function CfopLabApp() {
                 cases={cases}
                 f2lCases={f2lCases}
                 sessions={sessions}
+                timerSessions={timerSessions}
+                customReconstructions={customReconstructions}
                 scdbOverrides={scdbOverrides}
                 trainingCurriculum={trainingCurriculum}
                 twoSidedPllStats={twoSidedPllStats}
@@ -533,14 +538,21 @@ export function CfopLabApp() {
                 onRecordScdbAttempt={recordScdbCaseAttempt}
                 onSaveSession={(sess) => {
                   saveSession(sess);
-                  showToast("ok", "Sessão salva no histórico!");
-                  setActiveTab("history");
+                  showToast("ok", "Treino salvo! +XP adicionado ao seu progresso.");
                 }}
                 onUpdateCurriculum={updateTrainingCurriculum}
                 onToggleCurriculumBlock={toggleCurriculumBlock}
                 onRecordTwoSidedPll={recordTwoSidedPllAttempt}
                 onResetTwoSidedPll={resetTwoSidedPllStats}
                 onUpdateMetronome={updateMetronomeSettings}
+                onSaveCustomReconstruction={(item) => {
+                  saveCustomReconstruction(item);
+                  showToast("ok", "Sua reconstrução foi salva em Estudar Solves!");
+                }}
+                onDeleteCustomReconstruction={(id) => {
+                  deleteCustomReconstruction(id);
+                  showToast("ok", "Reconstrução removida.");
+                }}
                 onClearGrimoireTarget={() => setGrimoireDrillTarget(null)}
               />
             )}

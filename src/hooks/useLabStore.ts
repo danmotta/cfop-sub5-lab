@@ -54,6 +54,8 @@ export function useLabStore() {
     setTwoSidedPllStats,
     metronomeSettings,
     setMetronomeSettings,
+    customReconstructions,
+    setCustomReconstructions,
   } = training;
 
   const [hydrated, setHydrated] = useState(false);
@@ -127,6 +129,9 @@ export function useLabStore() {
                   ...catSource.metronomeSettings,
                 }
               : DEFAULT_METRONOME_SETTINGS;
+          const nextCustomRecons = Array.isArray(catSource.customReconstructions)
+            ? catSource.customReconstructions
+            : [];
 
           setCases(nextCases);
           setF2lCases(nextF2l);
@@ -136,6 +141,7 @@ export function useLabStore() {
           setTrainingCurriculum(nextCurriculum);
           setTwoSidedPllStats(nextTwoSided);
           setMetronomeSettings(nextMetronome);
+          setCustomReconstructions(nextCustomRecons);
 
           if (!idbCatalog && lsParsed) {
             void idbSet(IDB_CATALOG_KEY, {
@@ -148,6 +154,7 @@ export function useLabStore() {
               trainingCurriculum: nextCurriculum,
               twoSidedPllStats: nextTwoSided,
               metronomeSettings: nextMetronome,
+              customReconstructions: nextCustomRecons,
             });
           }
         }
@@ -187,6 +194,7 @@ export function useLabStore() {
     setActiveF2lSlotState,
     setActiveTimerSessionIdState,
     setCases,
+    setCustomReconstructions,
     setF2lCases,
     setMetronomeSettings,
     setScdbOverrides,
@@ -238,6 +246,7 @@ export function useLabStore() {
       trainingCurriculum,
       twoSidedPllStats,
       metronomeSettings,
+      customReconstructions,
     };
     pendingCatalogFlushRef.current = snapshot;
     if (catalogSaveTimeoutRef.current) clearTimeout(catalogSaveTimeoutRef.current);
@@ -267,6 +276,7 @@ export function useLabStore() {
     trainingCurriculum,
     twoSidedPllStats,
     metronomeSettings,
+    customReconstructions,
     hydrated,
   ]);
 
@@ -313,6 +323,7 @@ export function useLabStore() {
       trainingCurriculum,
       twoSidedPllStats,
       metronomeSettings,
+      customReconstructions,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: "application/json",
@@ -335,6 +346,7 @@ export function useLabStore() {
     trainingCurriculum,
     twoSidedPllStats,
     metronomeSettings,
+    customReconstructions,
   ]);
 
   const importBackup = useCallback(
@@ -393,6 +405,9 @@ export function useLabStore() {
             ...parsed.metronomeSettings,
           });
         }
+        if (Array.isArray(parsed.customReconstructions)) {
+          setCustomReconstructions(parsed.customReconstructions);
+        }
         return {
           ok: true,
           message: `Backup restaurado: ${mergedCases.length} OLL/PLL (${customCount} custom), ${mergedF2l.length} F2L e ${importedSessions.length} sessões.`,
@@ -408,6 +423,7 @@ export function useLabStore() {
       setActiveF2lSlotState,
       setActiveTimerSessionIdState,
       setCases,
+      setCustomReconstructions,
       setF2lCases,
       setMetronomeSettings,
       setScdbOverrides,
@@ -429,6 +445,7 @@ export function useLabStore() {
     trainingCurriculum,
     twoSidedPllStats,
     metronomeSettings,
+    customReconstructions,
     hydrated,
     updateCase: catalog.updateCase,
     setCaseStatus: catalog.setCaseStatus,
@@ -456,6 +473,8 @@ export function useLabStore() {
     recordTwoSidedPllAttempt: training.recordTwoSidedPllAttempt,
     resetTwoSidedPllStats: training.resetTwoSidedPllStats,
     updateMetronomeSettings: training.updateMetronomeSettings,
+    saveCustomReconstruction: training.saveCustomReconstruction,
+    deleteCustomReconstruction: training.deleteCustomReconstruction,
     setActiveTimerSessionId: timer.setActiveTimerSessionId,
     createTimerSession: timer.createTimerSession,
     updateTimerSession: timer.updateTimerSession,

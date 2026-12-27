@@ -394,7 +394,13 @@ export interface GrimoireDrillTarget {
 // High-Performance Training Curriculum, Diagnostics & Metronome
 // =========================================================
 
-export type TargetProfileId = "sub10" | "sub7" | "sub5";
+export type TargetProfileId =
+  | "sub30"
+  | "sub20"
+  | "sub15"
+  | "sub10"
+  | "sub7"
+  | "sub5";
 export type StyleTrackId = "combinatorial" | "motor" | "hybrid";
 
 export interface CfopSplitsData {
@@ -412,8 +418,22 @@ export interface TrainingCurriculumState {
   activeWeek: 1 | 2 | 3;
   targetProfile: TargetProfileId;
   styleTrack: StyleTrackId;
+  levelConfigured?: boolean;
   splits: CfopSplitsData;
   completedBlocks: Record<string, boolean>;
+}
+
+export interface SavedUserReconstruction {
+  id: string;
+  title: string;
+  cuber: string;
+  timeSec: number;
+  eventInfo: string;
+  styleTag: string;
+  keyTakeaway: string;
+  scramble: string;
+  rawSolution: string;
+  createdAt: string;
 }
 
 export interface TwoSidedPllCaseStat {
@@ -448,4 +468,5 @@ export interface LabBackupData {
   trainingCurriculum?: TrainingCurriculumState;
   twoSidedPllStats?: Record<string, TwoSidedPllCaseStat>;
   metronomeSettings?: MetronomeSettings;
+  customReconstructions?: SavedUserReconstruction[];
 }

@@ -2,7 +2,16 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { Activity, BookOpen, Film, Layers, Target, Zap } from "lucide-react";
+import {
+  Activity,
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Film,
+  Layers,
+  Sparkles,
+  Trophy,
+} from "lucide-react";
 import {
   DRILL_CATEGORIES,
   generateDrillForCategory,
@@ -12,6 +21,11 @@ import {
 } from "@/data/drillsData";
 import type { ColorNeutralityMode } from "@/data/colorNeutralityGuideData";
 import type { SessionTutorialSectionId } from "@/data/sessionTutorialData";
+import {
+  buildEstimatedSplitsForTotalMs,
+  inferTargetProfileFromAvgMs,
+  KINEMATIC_PROFILES,
+} from "@/data/trainingSpecData";
 import {
   buildDailyPrescription,
   type DailyPrescriptionBlock,
@@ -32,22 +46,25 @@ import type {
   F2lCase,
   GrimoireDrillTarget,
   MetronomeSettings,
+  SavedUserReconstruction,
   ScdbCaseOverride,
   SessionAttempt,
+  TargetProfileId,
+  TimerSession,
   TrainingCurriculumState,
   TrainingSession,
   TwoSidedPllCaseStat,
 } from "@/types/cfop";
-import { MetronomeWidget } from "./MetronomeWidget";
 import { ActiveExerciseRunner } from "./session/ActiveExerciseRunner";
+import { DailyPrescriptionCard } from "./session/DailyPrescriptionCard";
 import { GamificationHeaderStrip } from "./session/GamificationHeaderStrip";
-import { SessionExerciseConfig } from "./session/SessionExerciseConfig";
+import { PracticeByStageView } from "./session/PracticeByStageView";
 import { SessionSummaryView } from "./session/SessionSummaryView";
 
 function SubTabSkeleton() {
   return (
     <div className="rounded-2xl border border-zinc-800/80 bg-zinc-950/60 py-14 text-center text-xs text-zinc-400">
-      Carregando módulo de treino...
+      Carregando...
     </div>
   );
 }
@@ -81,16 +98,19 @@ const SessionTutorialModal = dynamic(
 );
 
 export type SessionSubTab =
+  | "today"
+  | "practice"
   | "diagnostics"
-  | "exercises"
-  | "two_sided_pll"
   | "recon_studio"
+  | "two_sided_pll"
   | "phase_drills";
 
 interface SessionTabProps {
   cases: CfopCase[];
   f2lCases?: F2lCase[];
   sessions?: TrainingSession[];
+  timerSessions?: TimerSession[];
+  customReconstructions?: SavedUserReconstruction[];
   scdbOverrides: Record<string, ScdbCaseOverride>;
   trainingCurriculum: TrainingCurriculumState;
   twoSidedPllStats: Record<string, TwoSidedPllCaseStat>;
@@ -117,26 +137,22 @@ interface SessionTabProps {
   ) => void;
   onResetTwoSidedPll: () => void;
   onUpdateMetronome: (patch: Partial<MetronomeSettings>) => void;
+  onSaveCustomReconstruction?: (item: SavedUserReconstruction) => void;
+  onDeleteCustomReconstruction?: (id: string) => void;
   onClearGrimoireTarget?: () => void;
 }
 
-type SessionPhase = "config" | "active" | "summary";
+type SessionPhase = "idle" | "active" | "summary";
 type TimerState = "idle" | "holding" | "ready" | "running" | "stopped";
 
 const HOLD_DELAY_MS = 280;
-
-const CLASSIC_IDS: DrillCategory[] = [
-  "cross_planning",
-  "f2l_lookahead",
-  "alg_memorization",
-  "fingertricks_tps",
-  "last_layer_flow",
-];
 
 export function SessionTab({
   cases,
   f2lCases = [],
   sessions = [],
+  timerSessions = [],
+  customReconstructions = [],
   trainingCurriculum,
   twoSidedPllStats,
   metronomeSettings,
@@ -154,73 +170,43 @@ export function SessionTab({
   onRecordTwoSidedPll,
   onResetTwoSidedPll,
   onUpdateMetronome,
+  onSaveCustomReconstruction,
+  onDeleteCustomReconstruction,
   onClearGrimoireTarget,
 }: SessionTabProps) {
   const [subTab, setSubTab] = useState<SessionSubTab>(
-    grimoireDrillTarget ? "exercises" : "exercises"
+    grimoireDrillTarget ? "practice" : "today"
   );
-  const [exerciseGroup, setExerciseGroup] = useState<
-    "spec" | "classic" | "f1_lab"
-  >("spec");
+  const [returnSubTab, setReturnSubTab] = useState<"today" | "practice">(
+    "today"
+  );
   const [tutorialOpen, setTutorialOpen] = useState(false);
   const [tutorialSection, setTutorialSection] =
     useState<SessionTutorialSectionId>("overview");
 
-  const openTutorial = useCallback((section: SessionTutorialSectionId = "overview") => {
-    setTutorialSection(section);
-    setTutorialOpen(true);
-  }, []);
+  const openTutorial = useCallback(
+    (section: SessionTutorialSectionId = "overview") => {
+      setTutorialSection(section);
+      setTutorialOpen(true);
+    },
+    []
+  );
 
-  // Config state
+  // Drill config state
   const [selectedCategory, setSelectedCategory] = useState<DrillCategory>(
     grimoireDrillTarget ? "scdb_set_drill" : initialCategory ?? "c1_blind_f2l"
   );
-  const [durationMinutes, setDurationMinutes] = useState<5 | 8 | 10>(8);
-  const [crossInspectionMode, setCrossInspectionMode] = useState<
-    "unlimited" | "15s"
-  >("15s");
+  const [durationMinutes, setDurationMinutes] = useState<5 | 8 | 10>(5);
   const [colorNeutralityMode, setColorNeutralityMode] =
     useState<ColorNeutralityMode>("full_6");
-  const [f2lFullScramble, setF2lFullScramble] = useState(false);
-  const [blindTwoLook, setBlindTwoLook] = useState(false);
-  const [memoFilter, setMemoFilter] = useState<MemoFilter>(
-    "aprendendo_revisando"
-  );
-  const [tpsPool, setTpsPool] = useState<TpsPoolFilter>("all");
+  const [f2lFullScramble] = useState(false);
+  const [blindTwoLook] = useState(false);
+  const [memoFilter] = useState<MemoFilter>("aprendendo_revisando");
+  const [tpsPool] = useState<TpsPoolFilter>("all");
 
-  // Active session state
-  const [phase, setPhase] = useState<SessionPhase>("config");
-
-  const customCasesCount = useMemo(
-    () => cases.filter((c) => c.isCustomCase).length,
-    [cases]
-  );
-
-  // Sync incoming initialCategory or Grimoire drill target without setState in useEffect
-  const [prevGrimoireTarget, setPrevGrimoireTarget] = useState(grimoireDrillTarget);
-  if (grimoireDrillTarget !== prevGrimoireTarget) {
-    setPrevGrimoireTarget(grimoireDrillTarget);
-    if (grimoireDrillTarget && grimoireDrillTarget.cases.length > 0) {
-      setSubTab("exercises");
-      setExerciseGroup("classic");
-      setSelectedCategory("scdb_set_drill");
-      setPhase("config");
-    }
-  }
-
-  const [prevInitialCategory, setPrevInitialCategory] = useState(initialCategory);
-  if (initialCategory !== prevInitialCategory) {
-    setPrevInitialCategory(initialCategory);
-    if (initialCategory) {
-      setSubTab("exercises");
-      setExerciseGroup(
-        CLASSIC_IDS.includes(initialCategory) ? "classic" : "spec"
-      );
-      setSelectedCategory(initialCategory);
-    }
-  }
-
-  const [remainingSec, setRemainingSec] = useState(480);
+  // Active execution state
+  const [phase, setPhase] = useState<SessionPhase>("idle");
+  const [remainingSec, setRemainingSec] = useState(300);
   const [sessionPaused, setSessionPaused] = useState(false);
   const [sessionEndedAlert, setSessionEndedAlert] = useState(false);
   const [startedAtMs, setStartedAtMs] = useState<number>(0);
@@ -231,7 +217,6 @@ export function SessionTab({
   const [estimatedCrossMoves, setEstimatedCrossMoves] = useState<number>(7);
   const [queueIndex, setQueueIndex] = useState(0);
 
-  // Protocol-specific live trackers
   const [slowStreak, setSlowStreak] = useState(0);
   const [slowAlertMsg, setSlowAlertMsg] = useState<string | null>(null);
   const [selectedRotations, setSelectedRotations] = useState<number>(0);
@@ -241,12 +226,10 @@ export function SessionTab({
   } | null>(null);
   const drillShownAtRef = useRef<number>(0);
 
-  // Inspection sub-timer (for cross_planning / i1_unlimited_cross1)
   const [inspecting, setInspecting] = useState(false);
   const [inspectionMs, setInspectionMs] = useState(0);
   const inspectionStartRef = useRef<number>(0);
 
-  // Main execution timer (Spacebar hold-to-green)
   const [timerState, setTimerState] = useState<TimerState>("idle");
   const [displayMs, setDisplayMs] = useState(0);
   const [pendingTimeMs, setPendingTimeMs] = useState<number | null>(null);
@@ -256,6 +239,7 @@ export function SessionTab({
   const holdTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rafRef = useRef<number | null>(null);
   const ignoreNextKeyUpRef = useRef<boolean>(false);
+  const drillScrambleSeqRef = useRef<number>(0);
 
   const categoryMeta = useMemo(
     () =>
@@ -267,7 +251,8 @@ export function SessionTab({
   const liveCase = useMemo(() => {
     if (!currentDrill?.caseRef) return null;
     return (
-      cases.find((c) => c.id === currentDrill.caseRef?.id) ?? currentDrill.caseRef
+      cases.find((c) => c.id === currentDrill.caseRef?.id) ??
+      currentDrill.caseRef
     );
   }, [cases, currentDrill]);
 
@@ -276,12 +261,14 @@ export function SessionTab({
     setTimerState(next);
   }, []);
 
-  const drillScrambleSeqRef = useRef<number>(0);
-
-  const drawNextDrill = useCallback(
-    (lastCaseId?: string, nextIdx?: number) => {
+  const drawDrillForCategory = useCallback(
+    (
+      cat: DrillCategory,
+      lastCaseId?: string,
+      nextIdx?: number
+    ) => {
       const idx = nextIdx ?? queueIndex;
-      const next = generateDrillForCategory(selectedCategory, cases, {
+      const next = generateDrillForCategory(cat, cases, {
         f2lFullScramble,
         memoFilter,
         tpsPool,
@@ -320,7 +307,6 @@ export function SessionTab({
       }
     },
     [
-      selectedCategory,
       cases,
       f2lFullScramble,
       memoFilter,
@@ -332,18 +318,60 @@ export function SessionTab({
     ]
   );
 
-  const handleStartSession = () => {
-    setPhase("active");
-    setRemainingSec(durationMinutes * 60);
-    setSessionPaused(false);
-    setSessionEndedAlert(false);
-    setStartedAtMs(Date.now());
-    setAttempts([]);
-    setQueueIndex(0);
-    setSlowStreak(0);
-    setSlowAlertMsg(null);
-    drawNextDrill(undefined, 0);
-  };
+  // 1-Click Immediate Drill Starter!
+  const startDrillImmediately = useCallback(
+    (
+      cat: DrillCategory,
+      opts?: {
+        durationMinutes?: 5 | 8 | 10;
+        suggestedBpm?: number;
+        originTab?: "today" | "practice";
+      }
+    ) => {
+      const mins = opts?.durationMinutes ?? durationMinutes;
+      if (opts?.suggestedBpm) {
+        onUpdateMetronome({ bpm: opts.suggestedBpm });
+      }
+      setDurationMinutes(mins);
+      setSelectedCategory(cat);
+      setReturnSubTab(opts?.originTab ?? "today");
+      setSubTab(opts?.originTab ?? "today");
+      setPhase("active");
+      setRemainingSec(mins * 60);
+      setSessionPaused(false);
+      setSessionEndedAlert(false);
+      setStartedAtMs(Date.now());
+      setAttempts([]);
+      setQueueIndex(0);
+      setSlowStreak(0);
+      setSlowAlertMsg(null);
+      drawDrillForCategory(cat, undefined, 0);
+    },
+    [durationMinutes, onUpdateMetronome, drawDrillForCategory]
+  );
+
+  // Sync incoming Grimório drill target or History recommendation
+  const [prevGrimoireTarget, setPrevGrimoireTarget] =
+    useState(grimoireDrillTarget);
+  if (grimoireDrillTarget !== prevGrimoireTarget) {
+    setPrevGrimoireTarget(grimoireDrillTarget);
+    if (grimoireDrillTarget && grimoireDrillTarget.cases.length > 0) {
+      setSubTab("practice");
+      setSelectedCategory("scdb_set_drill");
+      setPhase("idle");
+    }
+  }
+
+  const [prevInitialCategory, setPrevInitialCategory] =
+    useState(initialCategory);
+  if (initialCategory !== prevInitialCategory) {
+    setPrevInitialCategory(initialCategory);
+    if (initialCategory) {
+      setSelectedCategory(initialCategory);
+      setSubTab("practice");
+      setPhase("idle");
+    }
+  }
 
   useEffect(() => {
     if (phase !== "active" || sessionPaused || remainingSec <= 0) return;
@@ -363,7 +391,9 @@ export function SessionTab({
     if (!inspecting || phase !== "active") return;
     inspectionStartRef.current = performance.now();
     const id = setInterval(() => {
-      setInspectionMs(Math.round(performance.now() - inspectionStartRef.current));
+      setInspectionMs(
+        Math.round(performance.now() - inspectionStartRef.current)
+      );
     }, 50);
     return () => clearInterval(id);
   }, [inspecting, phase]);
@@ -415,9 +445,9 @@ export function SessionTab({
     };
   }, []);
 
-  // Spacebar timer active only during exercises active view
+  // Spacebar timer active ONLY during active drill execution
   useEffect(() => {
-    if (subTab !== "exercises" || phase !== "active") return;
+    if (phase !== "active") return;
 
     const isEditable = (target: EventTarget | null) => {
       if (!(target instanceof HTMLElement)) return false;
@@ -487,14 +517,17 @@ export function SessionTab({
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
     };
-  }, [subTab, phase, startExecutionTimer, stopExecutionTimer, setTimerStateSync]);
+  }, [phase, startExecutionTimer, stopExecutionTimer, setTimerStateSync]);
 
   const handlePadPointerDown = () => {
     if (timerStateRef.current === "running") {
       stopExecutionTimer();
       return;
     }
-    if (timerStateRef.current === "idle" || timerStateRef.current === "stopped") {
+    if (
+      timerStateRef.current === "idle" ||
+      timerStateRef.current === "stopped"
+    ) {
       setPendingTimeMs(null);
       setDisplayMs(0);
       setTimerStateSync("holding");
@@ -531,14 +564,13 @@ export function SessionTab({
       selectedCategory === "cross_planning" ||
       selectedCategory === "i1_unlimited_cross1";
 
-    // Slow solves streak logic (C3)
     if (selectedCategory === "c3_slow_solves") {
       if (quality === "clean") {
         setSlowAlertMsg(null);
         setSlowStreak((s) => s + 1);
       } else {
         metronome.playAlertTone();
-        setSlowAlertMsg("Pausa detectada (>0,20s) — Sequência reiniciada em 0/20!");
+        setSlowAlertMsg("Pausa detectada — sequência reiniciada em 0/20.");
         setSlowStreak(0);
       }
     }
@@ -583,7 +615,8 @@ export function SessionTab({
 
     const nextIdx = queueIndex + 1;
     setQueueIndex(nextIdx);
-    drawNextDrill(
+    drawDrillForCategory(
+      selectedCategory,
       currentDrill.caseRef?.id ?? currentDrill.scdbCaseRef?.id,
       nextIdx
     );
@@ -613,6 +646,14 @@ export function SessionTab({
     return { totalReps, avgMs, cleanRate, avgTps };
   }, [attempts]);
 
+  const handleBackFromRunner = () => {
+    if (timerStateRef.current === "running") stopExecutionTimer();
+    metronome.stop();
+    setInspecting(false);
+    setPhase("idle");
+    setSubTab(returnSubTab);
+  };
+
   const handleFinishToSummary = () => {
     if (timerStateRef.current === "running") stopExecutionTimer();
     metronome.stop();
@@ -620,12 +661,12 @@ export function SessionTab({
     setPhase("summary");
   };
 
-  const handleSaveAndExit = () => {
+  const buildCompletedSessionPayload = (): TrainingSession => {
     const actualDurationSec = Math.max(
       1,
       Math.round((Date.now() - startedAtMs) / 1000)
     );
-    const session: TrainingSession = {
+    return {
       id: `sess-${Date.now()}`,
       date: new Date().toISOString(),
       category: selectedCategory,
@@ -637,42 +678,13 @@ export function SessionTab({
       cleanRate: sessionStats.cleanRate,
       avgTps: sessionStats.avgTps,
     };
-    onSaveSession(session);
-    setPhase("config");
   };
 
-  const handleLaunchFromDiagnostics = (
-    cat: DrillCategory,
-    opts?: {
-      durationMinutes?: 5 | 8 | 10;
-      suggestedBpm?: number;
-      subTab?: "exercises" | "two_sided_pll" | "phase_drills";
-    }
-  ) => {
-    if (opts?.suggestedBpm) {
-      onUpdateMetronome({ bpm: opts.suggestedBpm });
-    }
-    if (opts?.durationMinutes) {
-      setDurationMinutes(opts.durationMinutes);
-    }
-    if (opts?.subTab === "two_sided_pll") {
-      setSubTab("two_sided_pll");
-      return;
-    }
-    if (opts?.subTab === "phase_drills") {
-      setSubTab("phase_drills");
-      return;
-    }
-    setSubTab("exercises");
-    setExerciseGroup(CLASSIC_IDS.includes(cat) ? "classic" : "spec");
-    setSelectedCategory(cat);
-    setPhase("config");
+  const handleSaveAndExit = () => {
+    onSaveSession(buildCompletedSessionPayload());
+    setPhase("idle");
+    setSubTab(returnSubTab);
   };
-
-  const classicCategories = useMemo(
-    () => DRILL_CATEGORIES.filter((c) => CLASSIC_IDS.includes(c.id)),
-    []
-  );
 
   const dailyPrescription = useMemo(
     () => buildDailyPrescription(trainingCurriculum, twoSidedPllStats),
@@ -719,72 +731,171 @@ export function SessionTab({
 
   const handleLaunchPrescriptionBlock = useCallback(
     (block: DailyPrescriptionBlock) => {
-      if (block.suggestedBpm) {
-        onUpdateMetronome({ bpm: block.suggestedBpm });
-      }
-      setDurationMinutes(block.durationMinutes);
-      const { subTab: targetSubTab, category, exerciseGroup: nextGroup } =
-        block.action;
-      if (targetSubTab !== "exercises") {
-        setSubTab(targetSubTab);
+      const { subTab: targetSubTab, category, startImmediately } = block.action;
+      if (targetSubTab === "two_sided_pll") {
+        setReturnSubTab("today");
+        setSubTab("two_sided_pll");
+        setPhase("idle");
         return;
       }
-      setSubTab("exercises");
-      if (nextGroup) setExerciseGroup(nextGroup);
-      if (category) setSelectedCategory(category);
-      setPhase("config");
+      if (targetSubTab === "phase_drills") {
+        setReturnSubTab("today");
+        setSubTab("phase_drills");
+        setPhase("idle");
+        return;
+      }
+      if (category && startImmediately !== false) {
+        startDrillImmediately(category, {
+          durationMinutes: block.durationMinutes,
+          suggestedBpm: block.suggestedBpm,
+          originTab: "today",
+        });
+        return;
+      }
+      setSubTab("practice");
+      setPhase("idle");
     },
-    [onUpdateMetronome]
+    [startDrillImmediately]
   );
 
-  // =========================================================
-  // RENDER ROOT WITH 5 SUB-TABS + DOCKABLE METRONOME
-  // =========================================================
+  const nextDailyBlock = useMemo(() => {
+    const doneSet = new Set(gamification.completedDailyBlockIds);
+    for (const blk of dailyPrescription.blocks) {
+      if (doneSet.has(blk.id)) continue;
+      if (blk.action.category === selectedCategory) continue;
+      return blk;
+    }
+    return null;
+  }, [
+    gamification.completedDailyBlockIds,
+    dailyPrescription.blocks,
+    selectedCategory,
+  ]);
+
+  const handleSaveAndNextBlock = (nextBlk: DailyPrescriptionBlock) => {
+    onSaveSession(buildCompletedSessionPayload());
+    handleLaunchPrescriptionBlock(nextBlk);
+  };
+
+  const handleSelectQuickLevel = useCallback(
+    (profileId: TargetProfileId) => {
+      const prof =
+        KINEMATIC_PROFILES.find((p) => p.id === profileId) ??
+        KINEMATIC_PROFILES[1];
+      onUpdateCurriculum({
+        targetProfile: profileId,
+        levelConfigured: true,
+        splits: trainingCurriculum.splits.updatedAt
+          ? trainingCurriculum.splits
+          : {
+              ...trainingCurriculum.splits,
+              ...buildEstimatedSplitsForTotalMs(prof.targetTotalMs),
+              estimatedStm: prof.targetStm,
+            },
+      });
+    },
+    [onUpdateCurriculum, trainingCurriculum.splits]
+  );
+
+  const handleApplyTimerAverage = useCallback(() => {
+    if (!active3x3AvgMs || active3x3AvgMs <= 0) return;
+    const inferred = inferTargetProfileFromAvgMs(active3x3AvgMs);
+    onUpdateCurriculum({
+      targetProfile: inferred,
+      levelConfigured: true,
+      splits: {
+        ...trainingCurriculum.splits,
+        ...buildEstimatedSplitsForTotalMs(active3x3AvgMs),
+        updatedAt: new Date().toISOString(),
+      },
+    });
+  }, [active3x3AvgMs, onUpdateCurriculum, trainingCurriculum.splits]);
+
+  const handleLaunchFromDiagnostics = (
+    cat: DrillCategory,
+    opts?: {
+      durationMinutes?: 5 | 8 | 10;
+      suggestedBpm?: number;
+      subTab?: "today" | "practice" | "two_sided_pll" | "phase_drills";
+      startImmediately?: boolean;
+    }
+  ) => {
+    if (opts?.subTab === "two_sided_pll") {
+      setReturnSubTab("today");
+      setSubTab("two_sided_pll");
+      setPhase("idle");
+      return;
+    }
+    if (opts?.subTab === "phase_drills") {
+      setReturnSubTab("today");
+      setSubTab("phase_drills");
+      setPhase("idle");
+      return;
+    }
+    startDrillImmediately(cat, {
+      durationMinutes: opts?.durationMinutes ?? 8,
+      suggestedBpm: opts?.suggestedBpm,
+      originTab: "today",
+    });
+  };
+
+  const levelConfigured = Boolean(
+    trainingCurriculum.levelConfigured || trainingCurriculum.splits.updatedAt
+  );
+
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
-      {/* Sub-Tab Bar */}
+    <div className="mx-auto max-w-5xl space-y-4">
+      {/* Clean 4-Area Sub-Navigation Bar */}
       <nav
-        aria-label="Módulos da Sessão Focada"
+        aria-label="Áreas de Treino"
         className="flex flex-wrap gap-1.5 rounded-2xl border border-zinc-800/90 bg-zinc-950/90 p-1.5"
       >
         {(
           [
             {
+              id: "today" as const,
+              label: "Hoje",
+              icon: Sparkles,
+              isActive: subTab === "today",
+            },
+            {
+              id: "practice" as const,
+              label: "Praticar por Etapa",
+              icon: Layers,
+              isActive:
+                subTab === "practice" ||
+                subTab === "two_sided_pll" ||
+                subTab === "phase_drills",
+            },
+            {
               id: "diagnostics" as const,
-              label: "Plano & Metas",
+              label: "Meu Nível",
               icon: Activity,
-            },
-            {
-              id: "exercises" as const,
-              label: "Treino Guiado",
-              icon: Zap,
-            },
-            {
-              id: "two_sided_pll" as const,
-              label: "Reconhecer PLL",
-              icon: Target,
+              isActive: subTab === "diagnostics",
             },
             {
               id: "recon_studio" as const,
-              label: "Recon Studio",
+              label: "Estudar Solves",
               icon: Film,
-            },
-            {
-              id: "phase_drills" as const,
-              label: "Fases & Simulação",
-              icon: Layers,
+              isActive: subTab === "recon_studio",
             },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
-          const active = subTab === tab.id;
           return (
             <button
               key={tab.id}
               type="button"
-              onClick={() => setSubTab(tab.id)}
+              onClick={() => {
+                if (phase === "active") {
+                  if (timerStateRef.current === "running") stopExecutionTimer();
+                  metronome.stop();
+                }
+                setPhase("idle");
+                setSubTab(tab.id);
+              }}
               className={`inline-flex min-h-11 lg:min-h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold whitespace-nowrap transition ${
-                active
+                tab.isActive
                   ? "bg-amber-400 text-zinc-950 shadow-sm"
                   : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100"
               }`}
@@ -796,116 +907,20 @@ export function SessionTab({
         })}
         <button
           type="button"
-          onClick={() => openTutorial("overview")}
+          onClick={() => openTutorial("method")}
           className="inline-flex min-h-11 lg:min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900/90 px-3 py-2 text-xs font-bold whitespace-nowrap text-amber-300 transition hover:border-amber-400/50 hover:bg-zinc-900"
-          title="Abrir guia simples do método e dos módulos"
+          title="Abrir guia rápido de como treinar"
         >
           <BookOpen className="h-3.5 w-3.5 shrink-0" />
-          <span>Guia</span>
+          <span>Ajuda</span>
         </button>
       </nav>
 
-      {/* Gamification Overview Strip */}
-      <GamificationHeaderStrip summary={gamification} />
+      {/* Single Compact Progress & Gamification Bar (hidden while executing an active drill) */}
+      {phase === "idle" && <GamificationHeaderStrip summary={gamification} />}
 
-      {/* Dockable Shared Metronome Widget (compact by default to reduce clutter) */}
-      <MetronomeWidget
-        settings={metronomeSettings}
-        onUpdate={onUpdateMetronome}
-        controller={metronome}
-        compact
-      />
-
-      {/* SUB-TAB 1: DIAGNOSTICS & 3-WEEK CURRICULUM */}
-      {subTab === "diagnostics" && (
-        <CfopDiagnosticsPanel
-          curriculum={trainingCurriculum}
-          active3x3AvgMs={active3x3AvgMs}
-          onUpdateCurriculum={onUpdateCurriculum}
-          onToggleBlock={onToggleCurriculumBlock}
-          onLaunchExercise={handleLaunchFromDiagnostics}
-          onOpenTutorial={() => openTutorial("diagnostics")}
-        />
-      )}
-
-      {/* SUB-TAB 3: 2-SIDED PLL (C4) */}
-      {subTab === "two_sided_pll" && (
-        <TwoSidedPllTrainer
-          stats={twoSidedPllStats}
-          onRecordAttempt={onRecordTwoSidedPll}
-          onResetStats={onResetTwoSidedPll}
-          onOpenTutorial={() => openTutorial("two_sided_pll")}
-        />
-      )}
-
-      {/* SUB-TAB 4: RECON STUDIO */}
-      {subTab === "recon_studio" && (
-        <ReconStudio onOpenTutorial={() => openTutorial("recon_studio")} />
-      )}
-
-      {/* SUB-TAB 5: PHASE DRILLS & WCA / GHOST */}
-      {subTab === "phase_drills" && (
-        <PhaseDrillPanel
-          active3x3Ao12Ms={active3x3Ao12Ms}
-          onOpenTutorial={() => openTutorial("phase_drills")}
-        />
-      )}
-
-      {/* SUB-TAB 2: EXERCISES (SPEC + CLASSIC + F1 LAB) */}
-      {subTab === "exercises" && phase === "config" && (
-        <SessionExerciseConfig
-          grimoireDrillTarget={grimoireDrillTarget}
-          onClearGrimoireTarget={onClearGrimoireTarget}
-          exerciseGroup={exerciseGroup}
-          onChangeExerciseGroup={setExerciseGroup}
-          selectedCategory={selectedCategory}
-          onSelectCategory={setSelectedCategory}
-          classicCategories={classicCategories}
-          categoryMeta={categoryMeta}
-          blindTwoLook={blindTwoLook}
-          onChangeBlindTwoLook={setBlindTwoLook}
-          crossInspectionMode={crossInspectionMode}
-          onChangeCrossInspectionMode={setCrossInspectionMode}
-          colorNeutralityMode={colorNeutralityMode}
-          onChangeColorNeutralityMode={setColorNeutralityMode}
-          f2lFullScramble={f2lFullScramble}
-          onChangeF2lFullScramble={setF2lFullScramble}
-          memoFilter={memoFilter}
-          onChangeMemoFilter={setMemoFilter}
-          tpsPool={tpsPool}
-          onChangeTpsPool={setTpsPool}
-          customCasesCount={customCasesCount}
-          totalCasesCount={cases.length}
-          durationMinutes={durationMinutes}
-          onChangeDurationMinutes={setDurationMinutes}
-          onStartSession={handleStartSession}
-          onTrainGrimoireNow={() => {
-            setSelectedCategory("scdb_set_drill");
-            handleStartSession();
-          }}
-          dailyPrescription={dailyPrescription}
-          completedDailyBlockIds={gamification.completedDailyBlockIds}
-          onLaunchPrescriptionBlock={handleLaunchPrescriptionBlock}
-          onOpenMethodGuide={() => openTutorial("method")}
-          onOpenTutorial={() => openTutorial("exercises")}
-        />
-      )}
-
-      {/* SUB-TAB 2 SUMMARY */}
-      {subTab === "exercises" && phase === "summary" && (
-        <SessionSummaryView
-          categoryMeta={categoryMeta}
-          durationMinutes={durationMinutes}
-          sessionStats={sessionStats}
-          attempts={attempts}
-          comparison={sessionComparison}
-          onDiscard={() => setPhase("config")}
-          onSaveAndExit={handleSaveAndExit}
-        />
-      )}
-
-      {/* SUB-TAB 2 ACTIVE EXECUTION */}
-      {subTab === "exercises" && phase === "active" && currentDrill && (
+      {/* ACTIVE EXERCISE RUNNER (1-Click Launch from Today, Practice, or Level) */}
+      {phase === "active" && currentDrill && (
         <ActiveExerciseRunner
           selectedCategory={selectedCategory}
           categoryMeta={categoryMeta}
@@ -947,14 +962,176 @@ export function SessionTab({
           onSelectRotations={setSelectedRotations}
           onSetCaseStatus={onSetCaseStatus}
           onSkipDrill={() =>
-            drawNextDrill(
+            drawDrillForCategory(
+              selectedCategory,
               currentDrill.caseRef?.id ?? currentDrill.scdbCaseRef?.id
             )
           }
+          onBackToMenu={handleBackFromRunner}
           onFinishToSummary={handleFinishToSummary}
           onPadPointerDown={handlePadPointerDown}
           onPadPointerUp={handlePadPointerUp}
           onRecordFeedback={handleRecordFeedback}
+          metronomeSettings={metronomeSettings}
+          metronome={metronome}
+          onUpdateMetronome={onUpdateMetronome}
+        />
+      )}
+
+      {/* SESSION SUMMARY VIEW (with 1-click chaining to next step!) */}
+      {phase === "summary" && (
+        <SessionSummaryView
+          categoryMeta={categoryMeta}
+          durationMinutes={durationMinutes}
+          sessionStats={sessionStats}
+          attempts={attempts}
+          comparison={sessionComparison}
+          nextDailyBlock={returnSubTab === "today" ? nextDailyBlock : null}
+          onDiscard={() => {
+            setPhase("idle");
+            setSubTab(returnSubTab);
+          }}
+          onSaveAndExit={handleSaveAndExit}
+          onSaveAndNextBlock={handleSaveAndNextBlock}
+        />
+      )}
+
+      {/* TAB 1: HOJE (Clean, uncluttered daily routine) */}
+      {phase === "idle" && subTab === "today" && (
+        <div className="space-y-4">
+          <DailyPrescriptionCard
+            prescription={dailyPrescription}
+            completedBlockIds={gamification.completedDailyBlockIds}
+            levelConfigured={levelConfigured}
+            activeProfileId={trainingCurriculum.targetProfile}
+            active3x3AvgMs={active3x3AvgMs}
+            onSelectQuickLevel={handleSelectQuickLevel}
+            onApplyTimerAverage={handleApplyTimerAverage}
+            onOpenLevelTab={() => setSubTab("diagnostics")}
+            onLaunchBlock={handleLaunchPrescriptionBlock}
+            onOpenMethodGuide={() => openTutorial("method")}
+          />
+
+          {/* Discreet Bottom Shortcuts */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800/80 bg-zinc-950/70 px-4 py-3.5">
+            <div className="text-xs text-zinc-400">
+              Quer treinar uma parte específica do cubo ou simular um campeonato?
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setReturnSubTab("today");
+                  setSubTab("phase_drills");
+                }}
+                className="inline-flex min-h-11 lg:min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-zinc-200 transition hover:border-amber-400/50 hover:text-amber-200"
+              >
+                <Trophy className="h-3.5 w-3.5 text-amber-400" />
+                Simulado Oficial (Ao5 / Ao12)
+              </button>
+              <button
+                type="button"
+                onClick={() => setSubTab("practice")}
+                className="inline-flex min-h-11 lg:min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-amber-300 transition hover:border-amber-400/50"
+              >
+                <span>Escolher por Etapa do Cubo</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: PRATICAR POR ETAPA (Organized by Cruz, F2L, OLL/PLL, Dedos & Simulado) */}
+      {phase === "idle" && subTab === "practice" && (
+        <PracticeByStageView
+          durationMinutes={durationMinutes}
+          onChangeDurationMinutes={setDurationMinutes}
+          grimoireDrillTarget={grimoireDrillTarget}
+          onClearGrimoireTarget={onClearGrimoireTarget}
+          onStartGrimoireDrill={() =>
+            startDrillImmediately("scdb_set_drill", {
+              durationMinutes,
+              originTab: "practice",
+            })
+          }
+          onLaunchDrill={(cat, mins, bpm) =>
+            startDrillImmediately(cat, {
+              durationMinutes: mins,
+              suggestedBpm: bpm,
+              originTab: "practice",
+            })
+          }
+          onOpenTwoSidedPll={() => {
+            setReturnSubTab("practice");
+            setSubTab("two_sided_pll");
+          }}
+          onOpenPhaseDrills={() => {
+            setReturnSubTab("practice");
+            setSubTab("phase_drills");
+          }}
+        />
+      )}
+
+      {/* EMBEDDED TOOL: 2-SIDED PLL QUIZ */}
+      {phase === "idle" && subTab === "two_sided_pll" && (
+        <div className="space-y-4">
+          <button
+            type="button"
+            onClick={() => setSubTab(returnSubTab)}
+            className="inline-flex min-h-11 lg:min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-xs font-bold text-zinc-200 transition hover:border-amber-400/50 hover:text-amber-200"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Voltar
+          </button>
+          <TwoSidedPllTrainer
+            stats={twoSidedPllStats}
+            onRecordAttempt={onRecordTwoSidedPll}
+            onResetStats={onResetTwoSidedPll}
+            onOpenTutorial={() => openTutorial("two_sided_pll")}
+          />
+        </div>
+      )}
+
+      {/* EMBEDDED TOOL: ISOLATED PHASES & WCA GHOST SIMULATOR */}
+      {phase === "idle" && subTab === "phase_drills" && (
+        <div className="space-y-4">
+          <button
+            type="button"
+            onClick={() => setSubTab(returnSubTab)}
+            className="inline-flex min-h-11 lg:min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-xs font-bold text-zinc-200 transition hover:border-amber-400/50 hover:text-amber-200"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Voltar
+          </button>
+          <PhaseDrillPanel
+            active3x3Ao12Ms={active3x3Ao12Ms}
+            onOpenTutorial={() => openTutorial("phase_drills")}
+          />
+        </div>
+      )}
+
+      {/* TAB 3: MEU NÍVEL & DIAGNÓSTICO */}
+      {phase === "idle" && subTab === "diagnostics" && (
+        <CfopDiagnosticsPanel
+          curriculum={trainingCurriculum}
+          sessions={sessions}
+          active3x3AvgMs={active3x3AvgMs}
+          onUpdateCurriculum={onUpdateCurriculum}
+          onToggleBlock={onToggleCurriculumBlock}
+          onLaunchExercise={handleLaunchFromDiagnostics}
+          onOpenTutorial={() => openTutorial("method")}
+        />
+      )}
+
+      {/* TAB 4: ESTUDAR SOLVES (11 Recordes + Minhas Solves) */}
+      {phase === "idle" && subTab === "recon_studio" && (
+        <ReconStudio
+          customReconstructions={customReconstructions}
+          timerSessions={timerSessions}
+          onSaveCustomReconstruction={onSaveCustomReconstruction}
+          onDeleteCustomReconstruction={onDeleteCustomReconstruction}
+          onOpenTutorial={() => openTutorial("recon_studio")}
         />
       )}
 
@@ -963,7 +1140,10 @@ export function SessionTab({
           initialSection={tutorialSection}
           currentSubTab={subTab}
           onClose={() => setTutorialOpen(false)}
-          onNavigateSubTab={(nextTab) => setSubTab(nextTab)}
+          onNavigateSubTab={(nextTab) => {
+            setPhase("idle");
+            setSubTab(nextTab);
+          }}
         />
       )}
     </div>

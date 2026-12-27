@@ -200,13 +200,13 @@ export const SESSION_TUTORIAL_SECTIONS: SessionTutorialSection[] = [
     ],
   },
   {
-    id: "exercises",
-    subTab: "exercises",
-    navLabel: "2. Exercícios Guiados",
-    badge: "Módulo 2 · Execução",
-    title: "Exercícios (M1–M4 · C1–C3 · I1–I2 · F1 · Clássicos)",
+    id: "practice",
+    subTab: "practice",
+    navLabel: "2. Praticar por Etapa",
+    badge: "Catálogo por Etapa",
+    title: "Praticar por Etapa do Cubo",
     subtitle:
-      "Treinos cronometrados por protocolo técnico, laboratório combinatório F2L e conjuntos personalizados do Grimório.",
+      "Escolha diretamente a parte do cubo que quer treinar: Cruz & Inspeção, F2L & Fluidez, OLL & PLL ou Dedos & Campeonato.",
     whenToUse:
       "Diariamente, para construir hábitos específicos (cruz às cegas, lookahead no metrônomo, memorização de OLL/PLL ou redução de movimentos).",
     steps: [

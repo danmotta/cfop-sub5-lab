@@ -3,6 +3,7 @@
 import React from "react";
 import {
   AlertCircle,
+  ArrowLeft,
   CheckCircle2,
   Clock,
   Coffee,
@@ -17,6 +18,9 @@ import {
   Square,
   Timer,
 } from "lucide-react";
+import type { MetronomeController } from "@/hooks/useMetronome";
+import type { MetronomeSettings } from "@/types/cfop";
+import { MetronomeWidget } from "../MetronomeWidget";
 import {
   COLOR_NEUTRALITY_MODES,
   getColorNeutralityModeConfig,
@@ -68,10 +72,14 @@ interface ActiveExerciseRunnerProps {
   onSelectRotations: (val: number) => void;
   onSetCaseStatus: (caseId: string, status: CaseStatus) => void;
   onSkipDrill: () => void;
+  onBackToMenu?: () => void;
   onFinishToSummary: () => void;
   onPadPointerDown: () => void;
   onPadPointerUp: () => void;
   onRecordFeedback: (quality: AttemptQuality) => void;
+  metronomeSettings?: MetronomeSettings;
+  metronome?: MetronomeController;
+  onUpdateMetronome?: (patch: Partial<MetronomeSettings>) => void;
 }
 
 export const ActiveExerciseRunner = React.memo(function ActiveExerciseRunner({
@@ -106,17 +114,32 @@ export const ActiveExerciseRunner = React.memo(function ActiveExerciseRunner({
   onSelectRotations,
   onSetCaseStatus,
   onSkipDrill,
+  onBackToMenu,
   onFinishToSummary,
   onPadPointerDown,
   onPadPointerUp,
   onRecordFeedback,
+  metronomeSettings,
+  metronome,
+  onUpdateMetronome,
 }: ActiveExerciseRunnerProps) {
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Top Session Countdown Bar */}
       <section className="rounded-2xl border border-zinc-800/90 bg-zinc-950/90 p-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
+            {onBackToMenu && (
+              <button
+                type="button"
+                onClick={onBackToMenu}
+                aria-label="Voltar para escolha de treino"
+                className="inline-flex min-h-11 min-w-11 lg:min-h-9 lg:min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-semibold text-zinc-300 hover:text-white"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                <span className="hidden sm:inline">Voltar</span>
+              </button>
+            )}
             <div className="flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2 font-mono text-2xl font-bold tabular-nums text-zinc-50">
               <Clock className="h-5 w-5 text-amber-400" />
               {formatCountdown(remainingSec)}
@@ -188,6 +211,16 @@ export const ActiveExerciseRunner = React.memo(function ActiveExerciseRunner({
           </div>
         )}
       </section>
+
+      {/* Metronome shown ONLY inside active drill execution */}
+      {metronomeSettings && metronome && onUpdateMetronome && (
+        <MetronomeWidget
+          settings={metronomeSettings}
+          onUpdate={onUpdateMetronome}
+          controller={metronome}
+          compact={selectedCategory !== "c2_metronome"}
+        />
+      )}
 
       {/* Main Active Drill Card */}
       <section className="rounded-2xl border border-zinc-800/90 bg-[#101014] p-5 sm:p-6">
@@ -508,7 +541,7 @@ export const ActiveExerciseRunner = React.memo(function ActiveExerciseRunner({
           {pendingTimeMs !== null && timerState === "stopped" && (
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {currentDrill.moveCount && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-violet-400/40 bg-violet-500/15 px-3 py-0.5 font-mono text-xs font-bold text-violet-200">
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-400/15 px-3 py-0.5 font-mono text-xs font-bold text-amber-200">
                   <Gauge className="h-3.5 w-3.5" />
                   {(currentDrill.moveCount / (pendingTimeMs / 1000)).toFixed(2)} TPS
                 </span>

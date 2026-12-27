@@ -1,9 +1,10 @@
 "use client";
 
 import React from "react";
-import { CheckCircle2, Save, Sparkles, TrendingUp } from "lucide-react";
+import { ArrowRight, CheckCircle2, Save, Sparkles, TrendingUp } from "lucide-react";
 import type { DrillCategoryMeta } from "@/data/drillsData";
 import { formatTimeMs } from "@/lib/cubeUtils";
+import type { DailyPrescriptionBlock } from "@/lib/dailyPrescription";
 import type { SessionComparison } from "@/lib/gamification";
 import type { SessionAttempt } from "@/types/cfop";
 
@@ -20,8 +21,10 @@ interface SessionSummaryViewProps {
   sessionStats: SessionStatsSummary;
   attempts: SessionAttempt[];
   comparison?: SessionComparison;
+  nextDailyBlock?: DailyPrescriptionBlock | null;
   onDiscard: () => void;
   onSaveAndExit: () => void;
+  onSaveAndNextBlock?: (block: DailyPrescriptionBlock) => void;
 }
 
 export const SessionSummaryView = React.memo(function SessionSummaryView({
@@ -30,8 +33,10 @@ export const SessionSummaryView = React.memo(function SessionSummaryView({
   sessionStats,
   attempts,
   comparison,
+  nextDailyBlock,
   onDiscard,
   onSaveAndExit,
+  onSaveAndNextBlock,
 }: SessionSummaryViewProps) {
   const cleanCount = attempts.filter((a) => a.quality === "clean").length;
 
@@ -148,18 +153,34 @@ export const SessionSummaryView = React.memo(function SessionSummaryView({
           <button
             type="button"
             onClick={onDiscard}
-            className="cursor-pointer rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-2 text-xs font-semibold text-zinc-400"
+            className="min-h-11 lg:min-h-9 cursor-pointer rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-2 text-xs font-semibold text-zinc-400 hover:text-zinc-200"
           >
             Descartar
           </button>
           <button
             type="button"
             onClick={onSaveAndExit}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-amber-400 px-5 py-2 text-xs font-bold text-zinc-950 hover:bg-amber-300"
+            className={`inline-flex min-h-11 lg:min-h-9 cursor-pointer items-center gap-2 rounded-xl px-5 py-2 text-xs font-bold transition ${
+              nextDailyBlock && onSaveAndNextBlock
+                ? "border border-zinc-700 bg-zinc-900 text-zinc-100 hover:border-amber-400/60"
+                : "bg-amber-400 text-zinc-950 hover:bg-amber-300"
+            }`}
           >
             <Save className="h-4 w-4" />
-            Salvar Sessão no Histórico
+            Salvar e voltar ao Treino
           </button>
+          {nextDailyBlock && onSaveAndNextBlock && (
+            <button
+              type="button"
+              onClick={() => onSaveAndNextBlock(nextDailyBlock)}
+              className="inline-flex min-h-11 lg:min-h-9 cursor-pointer items-center gap-2 rounded-xl bg-amber-400 px-5 py-2 text-xs font-bold text-zinc-950 hover:bg-amber-300"
+            >
+              <span>
+                Salvar e ir para o Passo {nextDailyBlock.stepNumber}
+              </span>
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          )}
         </div>
       </div>
     </div>

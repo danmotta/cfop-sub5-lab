@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 import type {
   MetronomeSettings,
+  SavedUserReconstruction,
   TrainingCurriculumState,
   TrainingSession,
   TwoSidedPllCaseStat,
@@ -21,6 +22,26 @@ export function useTrainingSlice() {
   >({});
   const [metronomeSettings, setMetronomeSettings] =
     useState<MetronomeSettings>(DEFAULT_METRONOME_SETTINGS);
+  const [customReconstructions, setCustomReconstructions] = useState<
+    SavedUserReconstruction[]
+  >([]);
+
+  const saveCustomReconstruction = useCallback(
+    (item: SavedUserReconstruction) => {
+      setCustomReconstructions((prev) => {
+        const exists = prev.some((r) => r.id === item.id);
+        if (exists) {
+          return prev.map((r) => (r.id === item.id ? item : r));
+        }
+        return [item, ...prev];
+      });
+    },
+    []
+  );
+
+  const deleteCustomReconstruction = useCallback((id: string) => {
+    setCustomReconstructions((prev) => prev.filter((r) => r.id !== id));
+  }, []);
 
   const saveSession = useCallback((session: TrainingSession) => {
     setSessions((prev) => [session, ...prev]);
@@ -105,6 +126,8 @@ export function useTrainingSlice() {
     setTwoSidedPllStats,
     metronomeSettings,
     setMetronomeSettings,
+    customReconstructions,
+    setCustomReconstructions,
     saveSession,
     deleteSession,
     updateTrainingCurriculum,
@@ -112,5 +135,7 @@ export function useTrainingSlice() {
     recordTwoSidedPllAttempt,
     resetTwoSidedPllStats,
     updateMetronomeSettings,
+    saveCustomReconstruction,
+    deleteCustomReconstruction,
   };
 }

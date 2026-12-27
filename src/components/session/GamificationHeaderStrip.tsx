@@ -54,10 +54,10 @@ export const GamificationHeaderStrip = React.memo(
               </div>
               <div>
                 <div className="text-[11px] font-medium text-zinc-400">
-                  Missão de hoje
+                  Treino de Hoje
                 </div>
                 <div className="font-mono text-sm font-bold tabular-nums text-zinc-100">
-                  {summary.dailyCompletedCount}/{summary.dailyTotalCount} blocos
+                  {summary.dailyCompletedCount}/{summary.dailyTotalCount} passos
                 </div>
               </div>
             </div>
