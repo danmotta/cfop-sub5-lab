@@ -13,7 +13,7 @@ import type {
 
 export const maxDuration = 60;
 
-const GEMINI_MODEL = "gemini-2.5-flash";
+const GEMINI_MODEL = "gemini-flash-latest";
 const GEMINI_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
 
 const ALLOWED_PAUSE_KINDS = new Set<VideoPauseKind>([
