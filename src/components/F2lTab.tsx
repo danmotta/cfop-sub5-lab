@@ -155,7 +155,7 @@ export function F2lTab({
             </div>
             <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-zinc-800">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-sky-500 to-cyan-300 transition-all duration-300"
+                className="h-full rounded-full bg-gradient-to-r from-sky-500 to-sky-300 transition-all duration-300"
                 style={{ width: `${pct}%` }}
               />
             </div>

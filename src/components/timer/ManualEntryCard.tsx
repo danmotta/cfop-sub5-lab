@@ -90,7 +90,7 @@ export const ManualEntryCard = React.memo(function ManualEntryCard({
                     ? p === "DNF"
                       ? "bg-rose-500 text-white"
                       : p === "+2"
-                        ? "bg-amber-400 text-zinc-950"
+                        ? "bg-orange-400 text-zinc-950"
                         : "bg-emerald-400 text-zinc-950"
                     : "text-zinc-400 hover:text-zinc-200"
                 }`}

@@ -199,7 +199,7 @@ export function HistoryTab({
               {
                 label: "Melhor Ao100",
                 val: formatMetricMs(timerStats.ao100.best),
-                color: "text-violet-300",
+                color: "text-sky-300",
               },
               {
                 label: "Melhor Ao1000",
@@ -273,7 +273,7 @@ export function HistoryTab({
 
         <div className="rounded-2xl border border-zinc-800/90 bg-zinc-950/80 p-4">
           <div className="flex items-center gap-2 text-xs font-medium text-zinc-400">
-            <Clock className="h-4 w-4 text-violet-400" />
+            <Clock className="h-4 w-4 text-orange-400" />
             Tempo Focado
           </div>
           <div className="mt-2 font-mono text-2xl font-bold tabular-nums text-zinc-50">
@@ -389,8 +389,8 @@ export function HistoryTab({
                           </div>
                           {session.avgTps && session.avgTps > 0 && (
                             <div className="inline-flex items-center gap-1">
-                              <Gauge className="h-3.5 w-3.5 text-violet-400" />
-                              <span className="font-mono font-semibold text-violet-300">
+                              <Gauge className="h-3.5 w-3.5 text-sky-400" />
+                              <span className="font-mono font-semibold text-sky-300">
                                 {session.avgTps.toFixed(2)} TPS
                               </span>
                             </div>
