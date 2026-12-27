@@ -123,7 +123,7 @@ const PHASE_COLORS = [
   "bg-amber-400/80",
   "bg-sky-400/80",
   "bg-emerald-400/80",
-  "bg-violet-400/80",
+  "bg-orange-400/80",
   "bg-rose-400/80",
 ];
 
