@@ -32,16 +32,19 @@ description: >-
 
 ## 2. Verification & Deploy Sequence
 
-1. **Kill active local `next start` / `next dev` daemon** before compiling (`manage_task` `kill`) so virtual memory stays within budget.
+1. **Kill active local `next start` / `next dev` daemon** before compiling (`manage_task` `kill` + `Get-CimInstance Win32_Process -Filter "Name = 'node.exe'"`) so virtual memory stays within budget.
 2. **Engine & Catalog checks:**
-   - Run Cross Solver (`120/120`), Two-Sided PLL (`84/84`), and Pro Reconstructions (`3/3` solved `100%`) against compiled current `src/lib/` + `src/data/reconstructionsData.ts`.
+   - Run Cross Solver (`120/120`), Two-Sided PLL (`84/84`), and Official WCA Reconstructions (`11/11` solved `100%` using `ELITE_RECONSTRUCTIONS` from `src/data/reconstructionsData.ts` with moves in `r.segments || r.steps`, verified via `simulateNxNCube(3, seq)` from `src/lib/puzzleSimulators.ts` checking `faces.every(f => f.every(s => s === f[0]))`) using a `typescript.transpileModule` loader in Node v26+.
    - Run catalog check (`8 models, 43 sets, 6576 cases, 0 errors`).
    - Validate all 16 base WCA events from `cubing/scramble` against `src/lib/puzzleSimulators.ts` and preserve `formatCubingScrambleText` normalization (`sq1` `(a, b)` -> `(a,b)`, `minx` newlines -> double spaces). **Node gotcha:** never run `cubing/scramble` with `node --input-type=module` (spawned worker threads fail with `ERR_INPUT_TYPE_NOT_ALLOWED`); use a CJS async IIFE with dynamic `await import("cubing/scramble")` piped to `node`.
-3. **TypeScript & Production Build (PowerShell caps):**
+3. **TypeScript, Lint & Production Build (PowerShell caps):**
    - `.\node_modules\.bin\tsc.cmd --noEmit` (`NODE_OPTIONS="--max-old-space-size=384 --v8-pool-size=1"`)
+   - `.\node_modules\.bin\eslint.cmd <changed-files>` (`0` errors, `0` warnings)
    - `npm.cmd run build` (`NODE_OPTIONS="--max-old-space-size=512 --v8-pool-size=1"` and `RAYON_NUM_THREADS="1"`)
-4. **Browser E2E (`browser` subagent, `Model: "flash"`):**
-   - Start `npm.cmd run start` (`NODE_OPTIONS="--max-old-space-size=256 --v8-pool-size=1"`).
-   - Verify `0` console errors and `0` uncaught page errors across `Timer WCA`, `Sessão Focada`, `Grimório` (`2x2 CLL` 0 corner errors + `Megaminx`/`Pyraminx`/`Skewb`/`SQ1`), `F2L`, and `Histórico`.
+4. **Multi-Viewport UI Audit & Browser E2E (`Model: "flash"`):**
+   - Start `node node_modules/next/dist/bin/next start -p <PORT>` (`NODE_OPTIONS="--max-old-space-size=256 --v8-pool-size=1"`).
+   - Run `node C:/Users/danmo/.gemini/config/skills/ui-design-systems/scripts/verify-ui.mjs --url http://127.0.0.1:<PORT>/<route> --out <artifactDir>/ui-verify --strict-touch` explicitly against `?tab=grimoire` (**Algoritmos**) and `?tab=f2l` (**F2L (41)**), and inspect both JSON (`0` errors, `0` `<44px` touch violations; note `r.viewports` in `visual-audit-report.json` is an object keyed by `desktop`/`tablet`/`mobile`, not an array) and Desktop (`1440×900`), Tablet (`768×1024`), and Mobile (`390×844`) PNGs.
+   - **UI target & spacing gotchas:** Keep compact interactive pills/badges on desktop at `lg:min-h-7` (`28px >= 26px`) to avoid tight-target warnings (e.g., `StatusPills` on `F2L (41)`), and always add `gap-1` on `inline-flex` pill buttons so adjacent text and `<span>(count)</span>` do not collapse together (avoiding `3×3×3(5486)`).
+   - Verify `0` console errors and `0` uncaught page errors across `Timer WCA`, `Treino`, `Algoritmos` (`2x2 CLL` 0 corner errors + `Megaminx`/`Pyraminx`/`Skewb`/`SQ1`), `F2L (41)`, and `Histórico`.
 5. **Production Deploy:**
-   - `npx.cmd vercel --prod --yes` and verify `https://cfop-sub5-lab.vercel.app` returns HTTP `200`.
+   - Run `npx.cmd vercel --prod --yes` (or export a clean `main` snapshot via `git archive --format=tar -o` into `<artifactDir>\scratch\deploy-main` + `.vercel\project.json` if the workspace has parallel branch WIP) and verify `https://cfop-sub5-lab.vercel.app` returns HTTP `200`.
