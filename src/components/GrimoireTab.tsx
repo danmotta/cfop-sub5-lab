@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -22,6 +23,11 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import {
+  DEFAULT_ALG_TRAINER_PREFS,
+  loadAlgTrainerPrefs,
+  saveAlgTrainerPrefs,
+} from "@/lib/algTrainerUtils";
 import { getCaseReviewSignal, isCaseInStudyQueue } from "@/lib/caseMastery";
 import { formatTimeMs } from "@/lib/cubeUtils";
 import {
@@ -46,22 +52,46 @@ import {
   resolveScdbCaseState,
 } from "@/lib/speedcubedbCatalog";
 import type {
+  AlgTrainerPrefs,
+  AttemptQuality,
   CaseStatus,
   CfopCase,
   CustomPuzzleId,
+  DrillStats,
   F2lCase,
   GrimoireDrillTarget,
   ScdbCase,
   ScdbCaseOverride,
   ScdbManifest,
   ScdbSetData,
+  TargetProfileId,
 } from "@/types/cfop";
 import { CaseDiagram } from "./CaseDiagram";
 import { GrimoireCaseRow } from "./grimoire/GrimoireCaseRow";
 import { GrimoireGroupCard } from "./grimoire/GrimoireGroupCard";
 import { GrimoireGroupModal } from "./grimoire/GrimoireGroupModal";
+import type {
+  TrainerCatalogItem,
+  TrainerQuickPreset,
+} from "./grimoire/GrimoireAlgTrainerView";
 import { MultiPuzzleDiagram } from "./MultiPuzzleDiagram";
 import { StatusPills } from "./StatusPill";
+
+const GrimoireAlgTrainerView = dynamic(
+  () =>
+    import("./grimoire/GrimoireAlgTrainerView").then(
+      (m) => m.GrimoireAlgTrainerView
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex items-center justify-center gap-2 rounded-2xl border border-zinc-800 bg-zinc-950/60 py-14 text-xs text-zinc-400">
+        <Loader2 className="h-4 w-4 animate-spin text-amber-400" />
+        Carregando treinador...
+      </div>
+    ),
+  }
+);
 
 export interface GrimoireTabProps {
   cases: CfopCase[];
@@ -85,11 +115,27 @@ export interface GrimoireTabProps {
     patch: Partial<ScdbCaseOverride>,
     legacyCaseId?: string | null
   ) => void;
+  onRecordScdbAttempt?: (
+    caseId: string,
+    timeMs: number,
+    legacyCaseId?: string | null,
+    quality?: AttemptQuality,
+    currentResolvedStatus?: CaseStatus,
+    suggestedTargetExecMs?: number,
+    skipAutoPromote?: boolean
+  ) => void;
+  onRestoreScdbSnapshot?: (
+    caseId: string,
+    prevStatus: CaseStatus,
+    prevStats: DrillStats,
+    legacyCaseId?: string | null
+  ) => void;
+  targetProfile?: TargetProfileId;
   onSelectCase: (cfopCase: CfopCase) => void;
   onSelectScdbCase: (scdbCase: ScdbCase) => void;
   onOpenNewAlgModal: (initialPuzzle?: CustomPuzzleId) => void;
   onOpenF2lTab?: () => void;
-  onTrainSet: (target: GrimoireDrillTarget) => void;
+  onTrainSet?: (target: GrimoireDrillTarget) => void;
   initialModel?: string;
   initialSetId?: string;
   dedicatedPageMode?: boolean;
@@ -178,11 +224,13 @@ export function GrimoireTab({
   onSetScdbStatus,
   onBatchSetScdbStatus,
   onUpdateScdbOverride,
+  onRecordScdbAttempt,
+  onRestoreScdbSnapshot,
+  targetProfile,
   onSelectCase,
   onSelectScdbCase,
   onOpenNewAlgModal,
   onOpenF2lTab,
-  onTrainSet,
   initialModel,
   initialSetId,
   dedicatedPageMode = false,
@@ -210,6 +258,52 @@ export function GrimoireTab({
 
   const [activeGroupId, setActiveGroupId] = useState<string | null>(null);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [subPage, setSubPage] = useState<"algorithms" | "trainer">("algorithms");
+  const [trainerLaunchPreset, setTrainerLaunchPreset] = useState<{
+    key: number;
+    statuses?: CaseStatus[];
+    subgroup?: string | null;
+    quickPreset: TrainerQuickPreset;
+  }>({ key: 0, quickPreset: "all" });
+  const [trainerPrefs, setTrainerPrefs] = useState<AlgTrainerPrefs>(() =>
+    typeof window === "undefined"
+      ? DEFAULT_ALG_TRAINER_PREFS
+      : loadAlgTrainerPrefs()
+  );
+
+  const handleUpdateTrainerPrefs = useCallback(
+    (patch: Partial<AlgTrainerPrefs>) => {
+      setTrainerPrefs((prev) => {
+        const next = { ...prev, ...patch };
+        saveAlgTrainerPrefs(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const handleToggleScdbIgnored = useCallback(
+    (caseId: string, ignored: boolean) => {
+      onUpdateScdbOverride?.(caseId, { ignored });
+    },
+    [onUpdateScdbOverride]
+  );
+
+  const openTrainerSubPage = useCallback(
+    (config: {
+      statuses?: CaseStatus[];
+      subgroup?: string | null;
+      quickPreset: TrainerQuickPreset;
+    }) => {
+      setTrainerLaunchPreset((prev) => ({
+        key: prev.key + 1,
+        ...config,
+      }));
+      setSubPage("trainer");
+    },
+    []
+  );
+
   const [showAdvancedSets, setShowAdvancedSets] = useState<boolean>(() =>
     Boolean(
       initialModel &&
@@ -476,6 +570,8 @@ export function GrimoireTab({
 
     const result = [];
     for (const item of resolvedByCaseId.values()) {
+      const isIgnored = Boolean(scdbOverrides[item.scdbCase.id]?.ignored);
+      if (isIgnored && !trainerPrefs.includeIgnored) continue;
       if (allowedIds && !allowedIds.has(item.scdbCase.id)) continue;
       if (statusFilter === "STUDY_QUEUE") {
         if (!isCaseInStudyQueue(item.resolved.status, item.resolved.drillStats)) {
@@ -494,10 +590,31 @@ export function GrimoireTab({
       }
       result.push(item);
     }
+
+    if (trainerPrefs.moveLearningUp || trainerPrefs.moveMasteredDown) {
+      const rank = (status: CaseStatus): number => {
+        if (
+          trainerPrefs.moveLearningUp &&
+          (status === "aprendendo" || status === "revisando")
+        ) {
+          return -1;
+        }
+        if (trainerPrefs.moveMasteredDown && status === "dominado") {
+          return 1;
+        }
+        return 0;
+      };
+      result.sort((a, b) => rank(a.resolved.status) - rank(b.resolved.status));
+    }
+
     return result;
   }, [
     isViewingCustomView,
     resolvedByCaseId,
+    scdbOverrides,
+    trainerPrefs.includeIgnored,
+    trainerPrefs.moveLearningUp,
+    trainerPrefs.moveMasteredDown,
     selectedCategory,
     filteredGroups,
     statusFilter,
@@ -700,6 +817,45 @@ export function GrimoireTab({
     return [...map.entries()];
   }, [displayedScdb]);
 
+  const trainerCatalogItems = useMemo<TrainerCatalogItem[]>(() => {
+    if (isViewingCustomView) {
+      return activeCustomSource.map((c) => {
+        const scdbCase = customCaseToScdbCase(c);
+        return {
+          scdbCase,
+          legacyId: c.id,
+          ignored: Boolean(scdbOverrides[scdbCase.id]?.ignored),
+          resolved: {
+            status: c.status,
+            selectedAlg: c.selectedAlg,
+            notes: c.notes,
+            customVariants: c.customVariants ?? [],
+            drillStats: c.drillStats,
+            legacyCase: c,
+            f2lCase: null,
+          },
+        };
+      });
+    }
+    return [...resolvedByCaseId.values()].map((item) => ({
+      ...item,
+      ignored: Boolean(scdbOverrides[item.scdbCase.id]?.ignored),
+    }));
+  }, [
+    isViewingCustomView,
+    activeCustomSource,
+    resolvedByCaseId,
+    scdbOverrides,
+  ]);
+
+  const trainerSubgroups = useMemo(() => {
+    const seen = new Set<string>();
+    for (const item of trainerCatalogItems) {
+      if (item.scdbCase.subgroup) seen.add(item.scdbCase.subgroup);
+    }
+    return [...seen];
+  }, [trainerCatalogItems]);
+
   const activeTitle =
     selectedModel === CUSTOM_MODEL_ID
       ? "Meus Algoritmos Customizados"
@@ -824,17 +980,9 @@ export function GrimoireTab({
                 <button
                   type="button"
                   onClick={() => {
-                    onTrainSet({
-                      model:
-                        selectedModel === CUSTOM_MODEL_ID
-                          ? "Custom"
-                          : activeModelMeta?.label ?? selectedModel,
-                      setId: isViewingCustomView ? "CUSTOM" : effectiveSetId,
-                      setLabel: isViewingCustomView
-                        ? "Meus Customizados (Em estudo)"
-                        : `${activeSetData?.label || effectiveSetId} (Em estudo)`,
-                      subgroup: selectedCategory ?? undefined,
-                      cases: studyQueueCases,
+                    openTrainerSubPage({
+                      quickPreset: "study_queue",
+                      subgroup: selectedCategory,
                     });
                   }}
                   className="inline-flex min-h-11 lg:min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-3.5 py-2 text-xs font-bold text-emerald-200 whitespace-nowrap transition hover:bg-emerald-500/25"
@@ -849,27 +997,21 @@ export function GrimoireTab({
                 <button
                   type="button"
                   onClick={() => {
-                    if (isViewingCustomView) {
-                      onTrainSet({
-                        model:
-                          selectedModel === CUSTOM_MODEL_ID
-                            ? "Custom"
-                            : activeModelMeta?.label ?? selectedModel,
-                        setId: "CUSTOM",
-                        setLabel: "Meus Customizados",
-                        cases: filteredCustomCases.map(customCaseToScdbCase),
+                    if (statusFilter === "STUDY_QUEUE") {
+                      openTrainerSubPage({
+                        quickPreset: "study_queue",
+                        subgroup: selectedCategory,
+                      });
+                    } else if (statusFilter !== "ALL") {
+                      openTrainerSubPage({
+                        quickPreset: "custom",
+                        statuses: [statusFilter],
+                        subgroup: selectedCategory,
                       });
                     } else {
-                      onTrainSet({
-                        model: selectedModel,
-                        setId: effectiveSetId,
-                        setLabel: activeSetData?.label || effectiveSetId,
-                        subgroup: selectedCategory ?? undefined,
-                        cases: filteredScdbItems.map((i) => ({
-                          ...i.scdbCase,
-                          standardAlg:
-                            i.resolved.selectedAlg || i.scdbCase.standardAlg,
-                        })),
+                      openTrainerSubPage({
+                        quickPreset: "all",
+                        subgroup: selectedCategory,
                       });
                     }
                   }}
@@ -903,8 +1045,44 @@ export function GrimoireTab({
           </div>
         </div>
 
+        {/* Subpage Switcher: Algoritmos vs Treino */}
+        <div
+          role="tablist"
+          aria-label="Subpáginas do Grimório"
+          className="mt-4 flex flex-wrap items-center gap-2 border-t border-zinc-800/80 pt-3.5"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subPage === "algorithms"}
+            onClick={() => setSubPage("algorithms")}
+            className={`inline-flex min-h-11 lg:min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-1.5 text-xs font-bold whitespace-nowrap transition ${
+              subPage === "algorithms"
+                ? "border-amber-400 bg-amber-400 text-zinc-950 shadow-sm"
+                : "border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-700 hover:text-white"
+            }`}
+          >
+            <List className="h-3.5 w-3.5" />
+            Algoritmos ({totalCount})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subPage === "trainer"}
+            onClick={() => setSubPage("trainer")}
+            className={`inline-flex min-h-11 lg:min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-1.5 text-xs font-bold whitespace-nowrap transition ${
+              subPage === "trainer"
+                ? "border-emerald-400 bg-emerald-400 text-zinc-950 shadow-sm"
+                : "border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-700 hover:text-white"
+            }`}
+          >
+            <Timer className="h-3.5 w-3.5" />
+            Treino
+          </button>
+        </div>
+
         {/* Model Selector Pills */}
-        <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-zinc-800/80 pt-3.5">
+        <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-zinc-800/80 pt-3.5">
           {manifest?.models.map((m) => {
             const active = selectedModel === m.id;
             const slug = modelIdToSlug(m.id);
@@ -1151,7 +1329,52 @@ export function GrimoireTab({
         )}
       </section>
 
-      {/* 2. Search & Status Filter Toolbar */}
+      {/* Subpage: Dedicated J Perm Style Algorithm Trainer */}
+      {subPage === "trainer" && !loadingSet && (
+        <GrimoireAlgTrainerView
+          key={`${selectedModel}:${effectiveSetId}:${trainerLaunchPreset.key}`}
+          items={trainerCatalogItems}
+          setLabel={activeTitle}
+          subgroups={trainerSubgroups}
+          initialStatuses={trainerLaunchPreset.statuses}
+          initialSubgroup={trainerLaunchPreset.subgroup}
+          initialQuickPreset={trainerLaunchPreset.quickPreset}
+          prefs={trainerPrefs}
+          targetProfile={targetProfile}
+          onUpdatePrefs={handleUpdateTrainerPrefs}
+          onSetStatus={onSetScdbStatus}
+          onToggleIgnored={handleToggleScdbIgnored}
+          onRecordAttempt={(
+            caseId,
+            timeMs,
+            legacyCaseId,
+            quality,
+            currentStatus,
+            suggestedTargetMs,
+            skipAutoPromote
+          ) => {
+            if (onRecordScdbAttempt) {
+              onRecordScdbAttempt(
+                caseId,
+                timeMs,
+                legacyCaseId,
+                quality,
+                currentStatus,
+                suggestedTargetMs,
+                skipAutoPromote
+              );
+            }
+          }}
+          onRestoreSnapshot={(caseId, prevStatus, prevStats, legacyCaseId) => {
+            onRestoreScdbSnapshot?.(caseId, prevStatus, prevStats, legacyCaseId);
+          }}
+          onOpenDetail={onSelectScdbCase}
+          onBackToCatalog={() => setSubPage("algorithms")}
+        />
+      )}
+
+      {/* 2. Search & Status Filter Toolbar (Algorithms Subpage) */}
+      {subPage === "algorithms" && (
       <section className="flex flex-col items-stretch justify-between gap-3 rounded-2xl border border-zinc-800/80 bg-zinc-950/80 p-3.5 sm:p-4 lg:flex-row lg:items-center">
         {/* Search Input */}
         <div className="relative flex-1 lg:max-w-md">
@@ -1269,6 +1492,66 @@ export function GrimoireTab({
           )}
         </div>
       </section>
+      )}
+
+      {/* Display / Ordering Toggles (Algorithms Subpage) */}
+      {subPage === "algorithms" && !isViewingCustomView && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          {(
+            [
+              {
+                key: "moveLearningUp" as const,
+                label: "Aprendendo no topo",
+                checked: trainerPrefs.moveLearningUp,
+                expandOnEnable: true,
+              },
+              {
+                key: "moveMasteredDown" as const,
+                label: "Dominados no fim",
+                checked: trainerPrefs.moveMasteredDown,
+                expandOnEnable: true,
+              },
+              {
+                key: "highlightTriggers" as const,
+                label: "Destacar triggers",
+                checked: trainerPrefs.highlightTriggers,
+                expandOnEnable: false,
+              },
+              {
+                key: "includeIgnored" as const,
+                label: "Mostrar ignorados",
+                checked: trainerPrefs.includeIgnored,
+                expandOnEnable: false,
+              },
+            ] as const
+          ).map((toggle) => (
+            <button
+              key={toggle.key}
+              type="button"
+              role="checkbox"
+              aria-checked={toggle.checked}
+              onClick={() => {
+                const next = !toggle.checked;
+                handleUpdateTrainerPrefs({ [toggle.key]: next });
+                if (toggle.expandOnEnable && next) setFlatView(true);
+              }}
+              className={`inline-flex min-h-11 lg:min-h-8 cursor-pointer items-center gap-2 rounded-xl border px-3 py-1.5 font-semibold whitespace-nowrap transition ${
+                toggle.checked
+                  ? "border-amber-400/60 bg-amber-400/15 text-amber-200"
+                  : "border-zinc-800 bg-zinc-950/70 text-zinc-300 hover:border-zinc-700 hover:text-zinc-100"
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 rounded-full ${
+                  toggle.checked ? "bg-amber-400" : "bg-zinc-600"
+                }`}
+              />
+              {toggle.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Error / Loading states */}
       {(manifestError || setError) && (
@@ -1285,7 +1568,7 @@ export function GrimoireTab({
       )}
 
       {/* 3. Custom Cases View */}
-      {isViewingCustomView &&
+      {subPage === "algorithms" && isViewingCustomView &&
         (filteredCustomCases.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-zinc-800 bg-zinc-950/60 py-14 text-center">
             <p className="text-sm font-medium text-zinc-300">
@@ -1403,7 +1686,8 @@ export function GrimoireTab({
         ))}
 
       {/* 4. SpeedCubeDB 4-Column Subgroup Grid (Default Reference View) */}
-      {!isViewingCustomView &&
+      {subPage === "algorithms" &&
+        !isViewingCustomView &&
         !loadingSet &&
         !setError &&
         !isExpandedListMode &&
@@ -1427,7 +1711,8 @@ export function GrimoireTab({
         ))}
 
       {/* 5. SpeedCubeDB Expanded / Search Flat List (with SVG diagrams for every case) */}
-      {!isViewingCustomView &&
+      {subPage === "algorithms" &&
+        !isViewingCustomView &&
         !loadingSet &&
         !setError &&
         isExpandedListMode &&
@@ -1492,7 +1777,10 @@ export function GrimoireTab({
                         legacyId={legacyId}
                         resolved={resolved}
                         isCopied={copiedId === scdbCase.id}
+                        ignored={Boolean(scdbOverrides[scdbCase.id]?.ignored)}
+                        highlightTriggers={trainerPrefs.highlightTriggers}
                         onCycleStatus={onSetScdbStatus}
+                        onToggleIgnored={handleToggleScdbIgnored}
                         onSavePersonalAlg={(caseId, nextAlg, legId) =>
                           onUpdateScdbOverride?.(
                             caseId,

@@ -384,6 +384,20 @@ export interface ScdbCaseOverride {
   notes?: string;
   customVariants?: CustomVariant[];
   drillStats?: DrillStats;
+  ignored?: boolean;
+}
+
+export type AlgTrainerDistribution = "balanced" | "realistic" | "slowest";
+
+export interface AlgTrainerPrefs {
+  distribution: AlgTrainerDistribution;
+  randomAuf: boolean;
+  hideDiagramWhileSolving: boolean;
+  autoPromoteStatus: boolean;
+  includeIgnored: boolean;
+  highlightTriggers: boolean;
+  moveLearningUp: boolean;
+  moveMasteredDown: boolean;
 }
 
 export interface GrimoireDrillTarget {

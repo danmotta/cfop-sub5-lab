@@ -1,6 +1,13 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
+import dynamic from "next/dynamic";
+import { Box, Grid2X2 } from "lucide-react";
+
+const Scramble3DViewer = dynamic(
+  () => import("./Scramble3DViewer").then((m) => m.Scramble3DViewer),
+  { ssr: false }
+);
 import {
   simulateClock,
   simulateMegaminx,
@@ -25,6 +32,8 @@ interface ScrambleNetDiagramProps {
   orientation: ScrambleOrientation;
   zoomPercent?: number; // 100..200
   compact?: boolean;
+  allow3d?: boolean;
+  defaultView?: "2d" | "3d";
   className?: string;
 }
 
@@ -822,10 +831,14 @@ export const ScrambleNetDiagram = React.memo(function ScrambleNetDiagram({
   orientation,
   zoomPercent = 100,
   compact = false,
+  allow3d = true,
+  defaultView = "2d",
   className = "",
 }: ScrambleNetDiagramProps) {
+  const [viewMode, setViewMode] = useState<"2d" | "3d">(defaultView);
   const baseWidth = compact ? 196 : 265;
   const widthPx = Math.round((baseWidth * zoomPercent) / 100);
+  const height3dPx = compact ? Math.round((165 * zoomPercent) / 100) : Math.round((220 * zoomPercent) / 100);
 
   // Cores personalizadas (Configurações › Cores do embaralhamento)
   const colorScheme = useScrambleColorScheme();
@@ -840,39 +853,87 @@ export const ScrambleNetDiagram = React.memo(function ScrambleNetDiagram({
   );
 
   return (
-    <div className={`flex items-center justify-center ${className}`}>
-      {(puzzle === "222" ||
-        puzzle === "333" ||
-        puzzle === "444" ||
-        puzzle === "555" ||
-        puzzle === "666" ||
-        puzzle === "777") && (
-        <NxNNetSvg
-          n={Number(puzzle[0])}
+    <div className={`flex flex-col items-center justify-center gap-1.5 ${className}`}>
+      {allow3d && (
+        <div
+          className="inline-flex rounded-lg border border-zinc-800 bg-zinc-950 p-0.5 text-[11px]"
+          role="group"
+          aria-label="Modo de visualização do embaralhamento"
+        >
+          <button
+            type="button"
+            aria-pressed={viewMode === "2d"}
+            onClick={() => setViewMode("2d")}
+            className={`inline-flex min-h-11 lg:min-h-6 cursor-pointer items-center gap-1 rounded-md px-2.5 lg:px-2 py-0.5 font-semibold transition ${
+              viewMode === "2d"
+                ? "bg-amber-400 text-zinc-950"
+                : "text-zinc-400 hover:text-zinc-200"
+            }`}
+          >
+            <Grid2X2 className="h-3 w-3" />
+            2D
+          </button>
+          <button
+            type="button"
+            aria-pressed={viewMode === "3d"}
+            onClick={() => setViewMode("3d")}
+            className={`inline-flex min-h-11 lg:min-h-6 cursor-pointer items-center gap-1 rounded-md px-2.5 lg:px-2 py-0.5 font-semibold transition ${
+              viewMode === "3d"
+                ? "bg-amber-400 text-zinc-950"
+                : "text-zinc-400 hover:text-zinc-200"
+            }`}
+          >
+            <Box className="h-3 w-3" />
+            3D
+          </button>
+        </div>
+      )}
+
+      {viewMode === "3d" && allow3d ? (
+        <Scramble3DViewer
+          puzzle={puzzle}
           scramble={scramble}
-          orientation={orientation}
           widthPx={widthPx}
-          remap={remap}
+          heightPx={height3dPx}
+          showControls={!compact}
+          allowAnimateToggle={!compact}
         />
-      )}
-      {puzzle === "pyram" && (
-        <PyraminxSvg scramble={scramble} widthPx={widthPx} remap={remap} />
-      )}
-      {puzzle === "skewb" && (
-        <SkewbSvg scramble={scramble} widthPx={widthPx} remap={remap} />
-      )}
-      {puzzle === "clock" && (
-        <ClockSvg
-          scramble={scramble}
-          widthPx={widthPx}
-          clockColors={colorScheme.clock}
-        />
-      )}
-      {puzzle === "sq1" && (
-        <Square1Svg scramble={scramble} widthPx={widthPx} remap={remap} />
-      )}
-      {puzzle === "minx" && (
-        <MegaminxSvg scramble={scramble} widthPx={widthPx} remap={remap} />
+      ) : (
+        <>
+          {(puzzle === "222" ||
+            puzzle === "333" ||
+            puzzle === "444" ||
+            puzzle === "555" ||
+            puzzle === "666" ||
+            puzzle === "777") && (
+            <NxNNetSvg
+              n={Number(puzzle[0])}
+              scramble={scramble}
+              orientation={orientation}
+              widthPx={widthPx}
+              remap={remap}
+            />
+          )}
+          {puzzle === "pyram" && (
+            <PyraminxSvg scramble={scramble} widthPx={widthPx} remap={remap} />
+          )}
+          {puzzle === "skewb" && (
+            <SkewbSvg scramble={scramble} widthPx={widthPx} remap={remap} />
+          )}
+          {puzzle === "clock" && (
+            <ClockSvg
+              scramble={scramble}
+              widthPx={widthPx}
+              clockColors={colorScheme.clock}
+            />
+          )}
+          {puzzle === "sq1" && (
+            <Square1Svg scramble={scramble} widthPx={widthPx} remap={remap} />
+          )}
+          {puzzle === "minx" && (
+            <MegaminxSvg scramble={scramble} widthPx={widthPx} remap={remap} />
+          )}
+        </>
       )}
     </div>
   );

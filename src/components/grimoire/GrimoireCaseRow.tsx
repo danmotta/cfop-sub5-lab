@@ -1,24 +1,28 @@
 "use client";
 
 import React, { useState } from "react";
-import { Check, Copy, Maximize2 } from "lucide-react";
+import { Check, Copy, Maximize2, Trash2 } from "lucide-react";
 import { getCaseReviewSignal } from "@/lib/caseMastery";
 import { formatTimeMs } from "@/lib/cubeUtils";
 import type { ResolvedScdbCaseState } from "@/lib/speedcubedbCatalog";
 import type { CaseStatus, ScdbCase } from "@/types/cfop";
 import { MultiPuzzleDiagram } from "../MultiPuzzleDiagram";
 import { STATUS_CONFIG } from "../StatusPill";
+import { AlgDisplay } from "./AlgDisplay";
 
 interface GrimoireCaseRowProps {
   scdbCase: ScdbCase;
   legacyId: string | null;
   resolved: ResolvedScdbCaseState;
   isCopied: boolean;
+  ignored?: boolean;
+  highlightTriggers?: boolean;
   onCycleStatus: (
     caseId: string,
     nextStatus: CaseStatus,
     legacyCaseId?: string | null
   ) => void;
+  onToggleIgnored?: (caseId: string, ignored: boolean) => void;
   onSavePersonalAlg: (
     caseId: string,
     nextAlg: string,
@@ -40,7 +44,10 @@ export const GrimoireCaseRow = React.memo(function GrimoireCaseRow({
   legacyId,
   resolved,
   isCopied,
+  ignored = false,
+  highlightTriggers = true,
   onCycleStatus,
+  onToggleIgnored,
   onSavePersonalAlg,
   onCopyAlg,
   onOpenDetail,
@@ -69,11 +76,13 @@ export const GrimoireCaseRow = React.memo(function GrimoireCaseRow({
   return (
     <div
       className={`rounded-xl border p-3.5 transition ${
-        resolved.status === "dominado"
-          ? "border-emerald-500/35 bg-emerald-500/5"
-          : resolved.status === "aprendendo" || resolved.status === "revisando"
-            ? "border-amber-400/30 bg-amber-400/5"
-            : "border-zinc-800/90 bg-[#0d0d10]"
+        ignored
+          ? "border-zinc-800/60 bg-zinc-950/60 opacity-65 hover:opacity-100"
+          : resolved.status === "dominado"
+            ? "border-emerald-500/35 bg-emerald-500/5"
+            : resolved.status === "aprendendo" || resolved.status === "revisando"
+              ? "border-amber-400/30 bg-amber-400/5"
+              : "border-zinc-800/90 bg-[#0d0d10]"
       }`}
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -81,8 +90,15 @@ export const GrimoireCaseRow = React.memo(function GrimoireCaseRow({
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
-            onClick={() => onOpenDetail(scdbCase)}
-            title="Ampliar diagrama e ver variantes"
+            onClick={() =>
+              onCycleStatus(
+                scdbCase.id,
+                NEXT_STATUS[resolved.status],
+                legacyId
+              )
+            }
+            title="Clique no diagrama para alternar status"
+            aria-label={`Alternar status de ${scdbCase.code}`}
             className="shrink-0 cursor-pointer rounded-xl transition hover:scale-105"
           >
             <MultiPuzzleDiagram
@@ -137,10 +153,21 @@ export const GrimoireCaseRow = React.memo(function GrimoireCaseRow({
                 </span>
               )}
 
+              {ignored && (
+                <span className="rounded-md border border-rose-500/40 bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-bold text-rose-200">
+                  Ignorado
+                </span>
+              )}
+
               {resolved.drillStats.attempts > 0 && (
-                <span className="rounded-md border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-zinc-400">
-                  {resolved.drillStats.attempts}x ·{" "}
-                  {formatTimeMs(resolved.drillStats.avgMs)}
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-zinc-400">
+                  <span className="text-emerald-300">
+                    Best {formatTimeMs(resolved.drillStats.bestMs)}
+                  </span>
+                  <span>·</span>
+                  <span>Avg {formatTimeMs(resolved.drillStats.avgMs)}</span>
+                  <span>·</span>
+                  <span>{resolved.drillStats.attempts}x</span>
                 </span>
               )}
             </div>
@@ -153,8 +180,27 @@ export const GrimoireCaseRow = React.memo(function GrimoireCaseRow({
           </div>
         </div>
 
-        {/* Right: Copy & Magnify Actions */}
+        {/* Right: Ignore, Copy & Magnify Actions */}
         <div className="flex shrink-0 items-center gap-1.5 self-end sm:self-center">
+          {onToggleIgnored && (
+            <button
+              type="button"
+              aria-label={
+                ignored
+                  ? `Restaurar ${scdbCase.code}`
+                  : `Ignorar ${scdbCase.code}`
+              }
+              title={ignored ? "Restaurar no treino" : "Ignorar no treino"}
+              onClick={() => onToggleIgnored(scdbCase.id, !ignored)}
+              className={`inline-flex min-h-11 min-w-11 lg:min-h-8 lg:min-w-8 cursor-pointer items-center justify-center rounded-lg border transition ${
+                ignored
+                  ? "border-rose-400/50 bg-rose-500/15 text-rose-200"
+                  : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-rose-500/40 hover:text-rose-300"
+              }`}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          )}
           <button
             type="button"
             onClick={(e) => onCopyAlg(e, scdbCase.id, activeAlg)}
@@ -185,7 +231,12 @@ export const GrimoireCaseRow = React.memo(function GrimoireCaseRow({
 
       {/* Standard Algorithm */}
       <div className="mt-2.5 flex items-center justify-between gap-2 overflow-x-auto rounded-lg border border-zinc-800/80 bg-zinc-950 px-3 py-2 font-mono text-xs text-amber-200 sm:text-sm">
-        <span className="select-all break-words">{scdbCase.standardAlg}</span>
+        <span className="select-all break-words">
+          <AlgDisplay
+            alg={scdbCase.standardAlg}
+            highlightTriggers={highlightTriggers}
+          />
+        </span>
         <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
           Padrão
         </span>

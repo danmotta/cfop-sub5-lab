@@ -58,7 +58,10 @@ export function GrimoireModelPageClient({
     batchUpdateScdbStatus,
     addScdbCustomVariant,
     deleteScdbCustomVariant,
+    recordScdbCaseAttempt,
+    restoreScdbCaseSnapshot,
     resetScdbCaseStats,
+    trainingCurriculum,
   } = useLabStore();
 
   const [drawerCaseId, setDrawerCaseId] = useState<string | null>(null);
@@ -104,7 +107,7 @@ export function GrimoireModelPageClient({
           <div className="flex items-center gap-3">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-zinc-200 transition hover:border-amber-400/50 hover:text-white"
+              className="inline-flex min-h-11 lg:min-h-8 items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-zinc-200 transition hover:border-amber-400/50 hover:text-white"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Voltar ao Timer / App
@@ -150,6 +153,9 @@ export function GrimoireModelPageClient({
             }
             onBatchSetScdbStatus={batchUpdateScdbStatus}
             onUpdateScdbOverride={updateScdbCaseOverride}
+            onRecordScdbAttempt={recordScdbCaseAttempt}
+            onRestoreScdbSnapshot={restoreScdbCaseSnapshot}
+            targetProfile={trainingCurriculum.targetProfile}
             onSelectCase={(c) => setDrawerCaseId(c.id)}
             onSelectScdbCase={(c) => setDrawerScdbCase(c)}
             onOpenNewAlgModal={(puzzle) => {
