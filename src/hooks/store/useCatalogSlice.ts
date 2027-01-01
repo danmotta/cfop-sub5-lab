@@ -13,6 +13,7 @@ import type {
   CaseStatus,
   CfopCase,
   CustomVariant,
+  DrillStats,
   F2lCase,
   F2lSlot,
   F2lVariant,
@@ -645,7 +646,8 @@ export function useCatalogSlice() {
       legacyCaseId?: string | null,
       quality: AttemptQuality = "clean",
       currentResolvedStatus?: CaseStatus,
-      suggestedTargetExecMs?: number
+      suggestedTargetExecMs?: number,
+      skipAutoPromote?: boolean
     ) => {
       const nowIso = new Date().toISOString();
       setScdbOverrides((prev) => {
@@ -664,18 +666,35 @@ export function useCatalogSlice() {
           ...prev,
           [caseId]: {
             ...existing,
-            status: nextStatus,
+            status: skipAutoPromote ? baseStatus : nextStatus,
             drillStats: nextStats,
           },
         };
       });
       if (legacyCaseId) {
-        recordCaseAttempt(
-          legacyCaseId,
-          timeMs,
-          quality,
-          suggestedTargetExecMs
-        );
+        if (skipAutoPromote) {
+          setCases((prev) =>
+            prev.map((c) => {
+              if (c.id !== legacyCaseId) return c;
+              const { nextStats } = computeNextPracticeOutcome(
+                c.status,
+                c.drillStats,
+                timeMs,
+                quality,
+                nowIso,
+                suggestedTargetExecMs
+              );
+              return { ...c, drillStats: nextStats };
+            })
+          );
+        } else {
+          recordCaseAttempt(
+            legacyCaseId,
+            timeMs,
+            quality,
+            suggestedTargetExecMs
+          );
+        }
       }
       const f2lId = findF2lCaseIdForScdbId(caseId);
       if (f2lId) {
@@ -690,12 +709,57 @@ export function useCatalogSlice() {
               nowIso,
               suggestedTargetExecMs
             );
-            return { ...c, status: nextStatus, drillStats: nextStats };
+            return {
+              ...c,
+              status: skipAutoPromote ? c.status : nextStatus,
+              drillStats: nextStats,
+            };
           })
         );
       }
     },
     [recordCaseAttempt]
+  );
+
+  const restoreScdbCaseSnapshot = useCallback(
+    (
+      caseId: string,
+      prevStatus: CaseStatus,
+      prevStats: DrillStats,
+      legacyCaseId?: string | null
+    ) => {
+      setScdbOverrides((prev) => {
+        const existing = prev[caseId] ?? {};
+        return {
+          ...prev,
+          [caseId]: {
+            ...existing,
+            status: prevStatus,
+            drillStats: prevStats,
+          },
+        };
+      });
+      if (legacyCaseId) {
+        setCases((prev) =>
+          prev.map((c) =>
+            c.id === legacyCaseId
+              ? { ...c, status: prevStatus, drillStats: prevStats }
+              : c
+          )
+        );
+      }
+      const f2lId = findF2lCaseIdForScdbId(caseId);
+      if (f2lId) {
+        setF2lCases((prev) =>
+          prev.map((c) =>
+            c.id === f2lId
+              ? { ...c, status: prevStatus, drillStats: prevStats }
+              : c
+          )
+        );
+      }
+    },
+    []
   );
 
   const setScdbCaseTargetExecMs = useCallback(
@@ -877,6 +941,7 @@ export function useCatalogSlice() {
     addScdbCustomVariant,
     deleteScdbCustomVariant,
     recordScdbCaseAttempt,
+    restoreScdbCaseSnapshot,
     setScdbCaseTargetExecMs,
     resetScdbCaseStats,
   };

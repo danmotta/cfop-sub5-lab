@@ -119,6 +119,7 @@ export function CfopLabApp() {
     addScdbCustomVariant,
     deleteScdbCustomVariant,
     recordScdbCaseAttempt,
+    restoreScdbCaseSnapshot,
     setScdbCaseTargetExecMs,
     resetScdbCaseStats,
     updateTrainingCurriculum,
@@ -657,6 +658,9 @@ export function CfopLabApp() {
                 }
                 onBatchSetScdbStatus={batchUpdateScdbStatus}
                 onUpdateScdbOverride={updateScdbCaseOverride}
+                onRecordScdbAttempt={recordScdbCaseAttempt}
+                onRestoreScdbSnapshot={restoreScdbCaseSnapshot}
+                targetProfile={effectiveProfileId}
                 onSelectCase={(c) => setDrawerCaseId(c.id)}
                 onSelectScdbCase={(c) => setDrawerScdbCase(c)}
                 onOpenNewAlgModal={(puzzle) => {

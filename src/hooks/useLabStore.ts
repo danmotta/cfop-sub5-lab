@@ -470,6 +470,7 @@ export function useLabStore() {
     addScdbCustomVariant: catalog.addScdbCustomVariant,
     deleteScdbCustomVariant: catalog.deleteScdbCustomVariant,
     recordScdbCaseAttempt: catalog.recordScdbCaseAttempt,
+    restoreScdbCaseSnapshot: catalog.restoreScdbCaseSnapshot,
     setScdbCaseTargetExecMs: catalog.setScdbCaseTargetExecMs,
     resetScdbCaseStats: catalog.resetScdbCaseStats,
     updateTrainingCurriculum: training.updateTrainingCurriculum,
